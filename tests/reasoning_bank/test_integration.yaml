@@ -1,0 +1,232 @@
+# ReasoningBank Base Tests - Integration Smoke Tests
+# GROUP 5: E2E проверка полного цикла
+
+version: "1.0"
+group: "integration"
+description: "End-to-end smoke tests for full ReasoningBank cycle"
+
+# ============================================================================
+# TEST CONFIGURATION
+# ============================================================================
+
+config:
+  fixtures: "fixtures/patterns.yaml"
+  mock_embeddings: true  # For deterministic tests
+  real_embeddings: false  # Set to true for real evaluation
+  timeout_ms: 30000  # Longer timeout for E2E
+
+# ============================================================================
+# TESTS
+# ============================================================================
+
+tests:
+  # --------------------------------------------------------------------------
+  # Full Cycle Tests
+  # --------------------------------------------------------------------------
+
+  - id: "integration_001"
+    name: "full_cycle_store_retrieve"
+    description: "Полный цикл: сохранить паттерн → найти по запросу"
+    priority: critical
+    
+    steps:
+      - name: "Store pattern"
+        action:
+          type: store
+          pattern:
+            pattern_type: positive
+            domain: policy
+            title: "Integration Test Pattern"
+            description: "Pattern for blocking social media"
+            reasoning: "Social media apps need special handling"
+            content: "Block using APPLICATION field for full app block"
+            keywords: ["social", "media", "block", "instagram", "facebook"]
+            confidence: 0.85
+        expected:
+          status: success
+        capture:
+          pattern_id: result.id
+      
+      - name: "Retrieve pattern"
+        action:
+          type: retrieve
+          query: "заблокировать социальные сети"
+          options:
+            top_k: 5
+            domain: "policy"
+        expected:
+          status: success
+        assertions:
+          - type: array_contains
+            field: result.patterns
+            condition:
+              field: id
+              equals: "$captured.pattern_id"
+
+  - id: "integration_002"
+    name: "full_cycle_with_confidence_update"
+    description: "Полный цикл с обновлением confidence после feedback"
+    priority: critical
+    
+    steps:
+      - name: "Store pattern"
+        action:
+          type: store
+          pattern:
+            pattern_type: positive
+            domain: clickhouse
+            title: "Analytics Pattern"
+            description: "Pattern for top users query"
+            reasoning: "Top users queries need limit"
+            content: "Always add LIMIT clause"
+            keywords: ["top", "users", "limit", "analytics"]
+            confidence: 0.70
+        capture:
+          pattern_id: result.id
+          initial_confidence: result.confidence
+      
+      - name: "Simulate successful usage"
+        action:
+          type: record_outcome
+          pattern_id: "$captured.pattern_id"
+          outcome: success
+        assertions:
+          - type: greater_than
+            field: result.confidence
+            value: "$captured.initial_confidence"
+      
+      - name: "Verify retrieval ranking improved"
+        action:
+          type: retrieve
+          query: "показать топ пользователей"
+          options:
+            top_k: 3
+            domain: clickhouse
+        assertions:
+          - type: first_match
+            field: result.patterns[0].id
+            equals: "$captured.pattern_id"
+
+  - id: "integration_003"
+    name: "seed_loading_and_retrieval"
+    description: "Загрузка seed паттернов и их использование"
+    priority: critical
+    
+    steps:
+      - name: "Load seeds"
+        action:
+          type: load_seeds
+          source: "fixtures/patterns.yaml"
+        expected:
+          status: success
+        assertions:
+          - type: greater_than
+            field: result.loaded_count
+            value: 5
+      
+      - name: "Retrieve policy pattern"
+        action:
+          type: retrieve
+          query: "как заблокировать звонки в WhatsApp"
+          options:
+            top_k: 3
+            domain: "policy"
+        assertions:
+          - type: array_not_empty
+            field: result.patterns
+          - type: any_match
+            field: result.patterns
+            condition:
+              field: title
+              contains: "SUB_PROTOCOL"
+      
+      - name: "Retrieve clickhouse pattern"
+        action:
+          type: retrieve
+          query: "топ приложений по трафику"
+          options:
+            top_k: 3
+            domain: "clickhouse"
+        assertions:
+          - type: array_not_empty
+            field: result.patterns
+          - type: any_match
+            field: result.patterns
+            condition:
+              field: keywords
+              contains: "топ"
+
+  - id: "integration_004"
+    name: "negative_pattern_warning"
+    description: "Negative паттерны возвращаются как предупреждения"
+    priority: high
+    
+    steps:
+      - name: "Load seeds with negative patterns"
+        action:
+          type: load_seeds
+          source: "fixtures/patterns.yaml"
+      
+      - name: "Retrieve with negative patterns"
+        action:
+          type: retrieve
+          query: "заблокировать звонки используя APPLICATION"
+          options:
+            top_k: 5
+            include_negative: true
+        assertions:
+          - type: any_match
+            field: result.patterns
+            condition:
+              field: pattern_type
+              equals: "negative"
+          - type: any_match
+            field: result.patterns
+            condition:
+              field: title
+              contains: "Не используй APPLICATION"
+
+# ============================================================================
+# HEALTH CHECK
+# ============================================================================
+
+health_checks:
+  - id: "health_001"
+    name: "service_health"
+    description: "Проверка работоспособности сервиса"
+    
+    action:
+      type: health
+    
+    expected:
+      status: success
+      result:
+        storage: "healthy"
+        embedding_provider: "healthy"
+
+  - id: "health_002"
+    name: "storage_connectivity"
+    description: "Проверка подключения к Qdrant"
+    
+    action:
+      type: ping_storage
+    
+    expected:
+      status: success
+      latency_ms: "<100"
+
+# ============================================================================
+# TEST SUMMARY
+# ============================================================================
+
+summary:
+  total_tests: 4
+  critical: 3
+  high: 1
+  
+  coverage:
+    - "Full store-retrieve cycle"
+    - "Confidence update flow"
+    - "Seed pattern loading"
+    - "Negative pattern handling"
+    - "Service health checks"

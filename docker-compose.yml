@@ -1,0 +1,20 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:v1.9.2
+    ports:
+      - "${RB_QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+  reasoningbank:
+    build: .
+    env_file:
+      - .env
+    ports:
+      - "${RB_API_PORT:-8080}:8080"
+      - "${RB_GRPC_PORT:-50051}:50051"
+      - "${RB_METRICS_PORT:-9090}:9090"
+    depends_on:
+      - qdrant
+
+volumes:
+  qdrant_data:

@@ -1,0 +1,250 @@
+# ReasoningBank Base Tests - Confidence & Metrics
+# GROUP 4: Проверка обновления метрик паттернов
+
+version: "1.0"
+group: "metrics"
+description: "Tests for confidence updates and pattern metrics"
+
+# ============================================================================
+# TEST CONFIGURATION
+# ============================================================================
+
+config:
+  fixtures: "fixtures/patterns.yaml"
+  mock_embeddings: true
+  timeout_ms: 5000
+
+# ============================================================================
+# TESTS
+# ============================================================================
+
+tests:
+  # --------------------------------------------------------------------------
+  # Confidence Updates
+  # --------------------------------------------------------------------------
+
+  - id: "metrics_001"
+    name: "confidence_increase_on_success"
+    description: "Confidence увеличивается при успешном использовании"
+    priority: critical
+    
+    setup:
+      - create_pattern:
+          id: "conf-test-001"
+          title: "Confidence Test Pattern"
+          description: "Pattern for confidence testing"
+          confidence: 0.70
+          success_count: 5
+          failure_count: 2
+    
+    action:
+      type: record_outcome
+      pattern_id: "conf-test-001"
+      outcome: success
+    
+    expected:
+      status: success
+    
+    assertions:
+      # new_confidence = min(0.95, 0.70 × 1.15) = 0.805
+      - type: greater_than
+        field: result.confidence
+        value: 0.70
+      - type: approximately_equals
+        field: result.confidence
+        value: 0.805
+        tolerance: 0.01
+      - type: equals
+        field: result.success_count
+        value: 6
+
+  - id: "metrics_002"
+    name: "confidence_decrease_on_failure"
+    description: "Confidence уменьшается при неудачном использовании"
+    priority: critical
+    
+    setup:
+      - create_pattern:
+          id: "conf-test-002"
+          title: "Confidence Fail Pattern"
+          description: "Pattern for failure testing"
+          confidence: 0.80
+          success_count: 10
+          failure_count: 1
+    
+    action:
+      type: record_outcome
+      pattern_id: "conf-test-002"
+      outcome: failure
+    
+    expected:
+      status: success
+    
+    assertions:
+      # new_confidence = max(0.05, 0.80 × 0.85) = 0.68
+      - type: less_than
+        field: result.confidence
+        value: 0.80
+      - type: approximately_equals
+        field: result.confidence
+        value: 0.68
+        tolerance: 0.01
+      - type: equals
+        field: result.failure_count
+        value: 2
+
+  - id: "metrics_003"
+    name: "confidence_upper_bound"
+    description: "Confidence не превышает 0.95"
+    priority: high
+    
+    setup:
+      - create_pattern:
+          id: "conf-test-003"
+          title: "High Confidence Pattern"
+          description: "Pattern near upper bound"
+          confidence: 0.93
+          success_count: 50
+          failure_count: 1
+    
+    action:
+      type: record_outcome
+      pattern_id: "conf-test-003"
+      outcome: success
+    
+    expected:
+      status: success
+    
+    assertions:
+      # Would be 0.93 × 1.15 = 1.0695, but capped at 0.95
+      - type: less_than_or_equal
+        field: result.confidence
+        value: 0.95
+
+  - id: "metrics_004"
+    name: "confidence_lower_bound"
+    description: "Confidence не опускается ниже 0.05"
+    priority: high
+    
+    setup:
+      - create_pattern:
+          id: "conf-test-004"
+          title: "Low Confidence Pattern"
+          description: "Pattern near lower bound"
+          confidence: 0.06
+          success_count: 1
+          failure_count: 20
+    
+    action:
+      type: record_outcome
+      pattern_id: "conf-test-004"
+      outcome: failure
+    
+    expected:
+      status: success
+    
+    assertions:
+      # Would be 0.06 × 0.85 = 0.051, but floored at 0.05
+      - type: greater_than_or_equal
+        field: result.confidence
+        value: 0.05
+
+  # --------------------------------------------------------------------------
+  # Usage Tracking
+  # --------------------------------------------------------------------------
+
+  - id: "metrics_005"
+    name: "usage_count_increments"
+    description: "usage_count увеличивается при использовании"
+    priority: high
+    
+    setup:
+      - create_pattern:
+          id: "usage-test-001"
+          title: "Usage Count Pattern"
+          description: "Pattern for usage tracking"
+          usage_count: 10
+    
+    action:
+      type: record_usage
+      pattern_id: "usage-test-001"
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: equals
+        field: result.usage_count
+        value: 11
+
+  - id: "metrics_006"
+    name: "last_used_at_updates"
+    description: "last_used_at обновляется при использовании"
+    priority: medium
+    
+    setup:
+      - create_pattern:
+          id: "usage-test-002"
+          title: "Last Used Pattern"
+          description: "Pattern for timestamp tracking"
+          last_used_at: "2024-01-01T00:00:00Z"
+    
+    action:
+      type: record_usage
+      pattern_id: "usage-test-002"
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: timestamp_recent
+        field: result.last_used_at
+
+  - id: "metrics_007"
+    name: "feedback_endpoint_updates_metrics"
+    description: "HTTP feedback endpoint обновляет метрики"
+    priority: high
+
+    setup:
+      - create_pattern:
+          id: "feedback-test-001"
+          title: "Feedback Pattern"
+          description: "Pattern for feedback testing"
+          confidence: 0.60
+          success_count: 2
+          failure_count: 1
+
+    action:
+      type: feedback
+      pattern_id: "feedback-test-001"
+      outcome: success
+
+    expected:
+      status: success
+
+    assertions:
+      - type: equals
+        field: result.success_count
+        value: 3
+      - type: greater_than
+        field: result.confidence
+        value: 0.60
+        within_seconds: 60
+
+# ============================================================================
+# TEST SUMMARY
+# ============================================================================
+
+summary:
+  total_tests: 6
+  critical: 2
+  high: 3
+  medium: 1
+  
+  coverage:
+    - "Bayesian confidence update on success"
+    - "Bayesian confidence update on failure"
+    - "Confidence upper bound (0.95)"
+    - "Confidence lower bound (0.05)"
+    - "Usage count tracking"
+    - "Last used timestamp"

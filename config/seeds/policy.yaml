@@ -1,0 +1,18 @@
+- id: "11111111-1111-1111-1111-111111111111"
+  version: 1
+  pattern_type: "positive"
+  domain: "policy"
+  tags: ["policy_create", "policy_update"]
+  title: "APPLICATION vs SUB_PROTOCOL для звонков"
+  description: "Используй SUB_PROTOCOL для звонков/VoIP, а не APPLICATION"
+  reasoning: "VoIP часто определяется как sub_protocol, поэтому фильтровать нужно по нему"
+  content: "При звонках в мессенджерах используйте SUB_PROTOCOL (например, VOIP)"
+  trigger:
+    keywords: ["звонок", "call", "voip"]
+    context_hints: ["policy", "rules"]
+  metrics:
+    confidence: 0.85
+    success_count: 10
+    failure_count: 2
+  source:
+    source_type: "seed"

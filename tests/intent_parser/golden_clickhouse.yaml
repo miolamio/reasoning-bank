@@ -1,0 +1,438 @@
+# IntentParser Golden Tests - ClickHouse Domain
+# Тесты парсинга аналитических запросов
+
+version: "1.0"
+domain: "clickhouse"
+description: "Golden tests for analytics query parsing"
+
+# ============================================================================
+# TEST CONFIGURATION
+# ============================================================================
+
+config:
+  use_real_llm: true
+  llm_model: "gpt-4o-mini"
+  
+  seed_patterns:
+    - "fixtures/seed_patterns.yaml"
+  
+  evaluation:
+    strict_json: true
+    check_fields: true
+    semantic_match: true
+
+# ============================================================================
+# GOLDEN TEST CASES
+# ============================================================================
+
+test_cases:
+  # --------------------------------------------------------------------------
+  # TOP-N QUERIES
+  # --------------------------------------------------------------------------
+
+  - id: "ch_001"
+    name: "top_apps_default_limit"
+    description: "Топ приложений с дефолтным лимитом"
+    priority: critical
+    tags: ["top_n", "default_limit"]
+    
+    input:
+      query: "Покажи топ приложений по трафику"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "top_n_query"
+      output:
+        metric: "traffic"
+        group_by: "application"
+        order_by: "traffic"
+        order_direction: "DESC"
+        limit: 10  # Default
+    
+    validation:
+      required_fields: ["metric", "limit"]
+      limit_range: [1, 100]
+    
+    patterns_should_retrieve:
+      - title_contains: "Default limit"
+        pattern_type: ["positive", "default"]
+
+  - id: "ch_002"
+    name: "top_apps_explicit_limit"
+    description: "Топ приложений с явным лимитом"
+    priority: critical
+    tags: ["top_n", "explicit_limit"]
+    
+    input:
+      query: "Топ 5 приложений"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "top_n_query"
+      output:
+        group_by: "application"
+        limit: 5
+    
+    validation:
+      limit_equals: 5
+
+  - id: "ch_003"
+    name: "top_apps_by_sessions"
+    description: "Топ по количеству сессий"
+    priority: high
+    tags: ["top_n", "metric"]
+    
+    input:
+      query: "Топ 10 приложений по количеству сессий"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "top_n_query"
+      output:
+        metric: "session_count"
+        group_by: "application"
+        limit: 10
+
+  - id: "ch_004"
+    name: "top_users_by_traffic"
+    description: "Топ пользователей по трафику"
+    priority: high
+    tags: ["top_n", "users"]
+    
+    input:
+      query: "Кто больше всех скачал за неделю"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "top_n_query"
+      output:
+        metric: "download"
+        group_by: "user"
+        time_range: "7d"
+        limit: 10
+
+  - id: "ch_005"
+    name: "bottom_apps"
+    description: "Наименее популярные приложения"
+    priority: medium
+    tags: ["top_n", "bottom"]
+    
+    input:
+      query: "Какие приложения меньше всего используются"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "top_n_query"
+      output:
+        metric: "traffic"
+        group_by: "application"
+        order_direction: "ASC"
+        limit: 10
+
+  # --------------------------------------------------------------------------
+  # TIME SERIES
+  # --------------------------------------------------------------------------
+
+  - id: "ch_010"
+    name: "time_series_app_traffic"
+    description: "График трафика приложения"
+    priority: critical
+    tags: ["time_series", "graph"]
+    
+    input:
+      query: "Покажи график трафика YouTube за месяц"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "time_series_query"
+      output:
+        type: "time_series"
+        metric: "traffic"
+        filters:
+          - field: "application"
+            value: "YouTube"
+        time_range: "30d"
+        interval: "1d"  # Daily granularity
+    
+    validation:
+      has_time_range: true
+      has_app_filter: true
+
+  - id: "ch_011"
+    name: "time_series_week"
+    description: "Статистика за неделю"
+    priority: high
+    tags: ["time_series", "week"]
+    
+    input:
+      query: "Статистика трафика за последнюю неделю"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "time_series_query"
+      output:
+        type: "time_series"
+        metric: "traffic"
+        time_range: "7d"
+
+  - id: "ch_012"
+    name: "time_series_today"
+    description: "Статистика за сегодня"
+    priority: high
+    tags: ["time_series", "today"]
+    
+    input:
+      query: "Трафик за сегодня по часам"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "time_series_query"
+      output:
+        type: "time_series"
+        metric: "traffic"
+        time_range: "1d"
+        interval: "1h"
+
+  - id: "ch_013"
+    name: "time_series_yesterday"
+    description: "Статистика за вчера"
+    priority: medium
+    tags: ["time_series", "yesterday"]
+    
+    input:
+      query: "Сколько было трафика вчера"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "analytics_query"
+      output:
+        metric: "traffic"
+        time_range: "yesterday"
+        aggregation: "sum"
+
+  # --------------------------------------------------------------------------
+  # AGGREGATION QUERIES
+  # --------------------------------------------------------------------------
+
+  - id: "ch_020"
+    name: "total_traffic"
+    description: "Общий объём трафика"
+    priority: high
+    tags: ["aggregation", "total"]
+    
+    input:
+      query: "Сколько всего трафика за месяц"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "aggregation_query"
+      output:
+        metric: "traffic"
+        aggregation: "sum"
+        time_range: "30d"
+
+  - id: "ch_021"
+    name: "average_session_duration"
+    description: "Средняя длительность сессии"
+    priority: medium
+    tags: ["aggregation", "average"]
+    
+    input:
+      query: "Какая средняя длительность сессии в Telegram"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "aggregation_query"
+      output:
+        metric: "session_duration"
+        aggregation: "avg"
+        filters:
+          - field: "application"
+            value: "Telegram"
+
+  - id: "ch_022"
+    name: "count_users"
+    description: "Количество пользователей"
+    priority: medium
+    tags: ["aggregation", "count"]
+    
+    input:
+      query: "Сколько пользователей использовали YouTube сегодня"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "aggregation_query"
+      output:
+        metric: "unique_users"
+        aggregation: "count_distinct"
+        filters:
+          - field: "application"
+            value: "YouTube"
+        time_range: "1d"
+
+  # --------------------------------------------------------------------------
+  # COMPARISON QUERIES
+  # --------------------------------------------------------------------------
+
+  - id: "ch_030"
+    name: "compare_two_apps"
+    description: "Сравнение двух приложений"
+    priority: high
+    tags: ["comparison", "apps"]
+    
+    input:
+      query: "Сравни трафик Telegram и WhatsApp"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "comparison_query"
+      output:
+        type: "comparison"
+        metric: "traffic"
+        compare_by: "application"
+        values: ["Telegram", "WhatsApp"]
+
+  - id: "ch_031"
+    name: "compare_periods"
+    description: "Сравнение периодов"
+    priority: medium
+    tags: ["comparison", "periods"]
+    
+    input:
+      query: "Сравни трафик YouTube на этой неделе и прошлой"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "comparison_query"
+      output:
+        type: "period_comparison"
+        metric: "traffic"
+        filters:
+          - field: "application"
+            value: "YouTube"
+        periods:
+          - "this_week"
+          - "last_week"
+
+  # --------------------------------------------------------------------------
+  # FILTERED QUERIES
+  # --------------------------------------------------------------------------
+
+  - id: "ch_040"
+    name: "traffic_by_subnet"
+    description: "Трафик по подсети"
+    priority: high
+    tags: ["filter", "subnet"]
+    
+    input:
+      query: "Покажи трафик для подсети 192.168.1.0/24"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "analytics_query"
+      output:
+        metric: "traffic"
+        filters:
+          - field: "src_ip"
+            op: "CIDR"
+            value: "192.168.1.0/24"
+
+  - id: "ch_041"
+    name: "traffic_by_user"
+    description: "Трафик конкретного пользователя"
+    priority: medium
+    tags: ["filter", "user"]
+    
+    input:
+      query: "Сколько трафика потратил пользователь 192.168.1.100"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "analytics_query"
+      output:
+        metric: "traffic"
+        aggregation: "sum"
+        filters:
+          - field: "src_ip"
+            op: "EQ"
+            value: "192.168.1.100"
+
+  # --------------------------------------------------------------------------
+  # COMPLEX QUERIES
+  # --------------------------------------------------------------------------
+
+  - id: "ch_050"
+    name: "top_apps_in_subnet"
+    description: "Топ приложений в подсети"
+    priority: high
+    tags: ["top_n", "subnet", "combined"]
+    
+    input:
+      query: "Топ 5 приложений в подсети 10.0.0.0/8 за неделю"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "top_n_query"
+      output:
+        group_by: "application"
+        limit: 5
+        time_range: "7d"
+        filters:
+          - field: "src_ip"
+            op: "CIDR"
+            value: "10.0.0.0/8"
+
+  - id: "ch_051"
+    name: "traffic_breakdown"
+    description: "Разбивка трафика по приложениям"
+    priority: medium
+    tags: ["breakdown", "group_by"]
+    
+    input:
+      query: "Покажи разбивку трафика по приложениям за месяц"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      intent_type: "analytics_query"
+      output:
+        metric: "traffic"
+        group_by: "application"
+        time_range: "30d"
+        aggregation: "sum"
+
+# ============================================================================
+# SUMMARY
+# ============================================================================
+
+summary:
+  total_tests: 20
+  by_priority:
+    critical: 3
+    high: 10
+    medium: 7
+  
+  coverage:
+    - "Top-N queries with default/explicit limits"
+    - "Time series (day, week, month)"
+    - "Aggregations (sum, avg, count)"
+    - "Comparisons (apps, periods)"
+    - "Filtered queries (subnet, user)"
+    - "Complex combined queries"

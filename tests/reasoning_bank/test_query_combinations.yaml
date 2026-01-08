@@ -1,0 +1,2388 @@
+version: '1.0'
+group: query_combinations
+description: Combinatorial retrieval option tests with quality metrics
+config:
+  fixtures: fixtures/patterns.yaml
+  mock_embeddings: true
+  timeout_ms: 5000
+tests:
+- id: combo_calls_base
+  name: calls base
+  description: Combination test for звонки (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: policy
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    - pat-101
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_calls_all_domains
+  name: calls all_domains
+  description: Combination test for звонки (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    - pat-101
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_calls_only_positive
+  name: calls only_positive
+  description: Combination test for звонки (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: policy
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_only_negative
+  name: calls only_negative
+  description: Combination test for звонки (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: policy
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-101
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_tags_filter
+  name: calls tags_filter
+  description: Combination test for звонки (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: policy
+      tags:
+      - policy_create
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    - pat-101
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_top_k_1
+  name: calls top_k_1
+  description: Combination test for звонки (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 1
+      domain: policy
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-001
+    - pat-101
+    min_precision: 0.5
+    min_recall: 0.5
+    k: 1
+- id: combo_calls_min_similarity
+  name: calls min_similarity
+  description: Combination test for звонки (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: policy
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_min_score
+  name: calls min_score
+  description: Combination test for звонки (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: policy
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_weighted
+  name: calls weighted
+  description: Combination test for звонки (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: policy
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_diversity
+  name: calls diversity
+  description: Combination test for звонки (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: звонки
+    options:
+      top_k: 5
+      domain: policy
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    - pat-101
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_subnet_base
+  name: subnet base
+  description: Combination test for подсеть (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: policy
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_subnet_all_domains
+  name: subnet all_domains
+  description: Combination test for подсеть (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_subnet_only_positive
+  name: subnet only_positive
+  description: Combination test for подсеть (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: policy
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.25
+    min_recall: 0.5
+    k: 5
+- id: combo_subnet_only_negative
+  name: subnet only_negative
+  description: Combination test for подсеть (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: policy
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_subnet_tags_filter
+  name: subnet tags_filter
+  description: Combination test for подсеть (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: policy
+      tags:
+      - policy_create
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_subnet_top_k_1
+  name: subnet top_k_1
+  description: Combination test for подсеть (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 1
+      domain: policy
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.5
+    min_recall: 0.5
+    k: 1
+- id: combo_subnet_min_similarity
+  name: subnet min_similarity
+  description: Combination test for подсеть (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: policy
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.5
+    min_recall: 0.5
+    k: 5
+- id: combo_subnet_min_score
+  name: subnet min_score
+  description: Combination test for подсеть (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: policy
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.5
+    min_recall: 0.5
+    k: 5
+- id: combo_subnet_weighted
+  name: subnet weighted
+  description: Combination test for подсеть (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: policy
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_subnet_diversity
+  name: subnet diversity
+  description: Combination test for подсеть (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: подсеть
+    options:
+      top_k: 5
+      domain: policy
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-002
+    - pat-301
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_top_apps_base
+  name: top_apps base
+  description: Combination test for топ приложений (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: clickhouse
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-003
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_top_apps_all_domains
+  name: top_apps all_domains
+  description: Combination test for топ приложений (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-003
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_top_apps_only_positive
+  name: top_apps only_positive
+  description: Combination test for топ приложений (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: clickhouse
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-003
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_top_apps_only_negative
+  name: top_apps only_negative
+  description: Combination test for топ приложений (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: clickhouse
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_top_apps_tags_filter
+  name: top_apps tags_filter
+  description: Combination test for топ приложений (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: clickhouse
+      tags:
+      - analytics_query
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-003
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_top_apps_top_k_1
+  name: top_apps top_k_1
+  description: Combination test for топ приложений (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 1
+      domain: clickhouse
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-003
+    - pat-202
+    min_precision: 0.5
+    min_recall: 0.5
+    k: 1
+- id: combo_top_apps_min_similarity
+  name: top_apps min_similarity
+  description: Combination test for топ приложений (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: clickhouse
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-003
+    - pat-202
+    min_precision: 0.5
+    min_recall: 0.5
+    k: 5
+- id: combo_top_apps_min_score
+  name: top_apps min_score
+  description: Combination test for топ приложений (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: clickhouse
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-003
+    - pat-202
+    min_precision: 0.5
+    min_recall: 0.5
+    k: 5
+- id: combo_top_apps_weighted
+  name: top_apps weighted
+  description: Combination test for топ приложений (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: clickhouse
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-003
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_top_apps_diversity
+  name: top_apps diversity
+  description: Combination test for топ приложений (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: топ приложений
+    options:
+      top_k: 5
+      domain: clickhouse
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-003
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_time_week_base
+  name: time_week base
+  description: Combination test for за неделю (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: clickhouse
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_time_week_all_domains
+  name: time_week all_domains
+  description: Combination test for за неделю (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_time_week_only_positive
+  name: time_week only_positive
+  description: Combination test for за неделю (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: clickhouse
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_time_week_only_negative
+  name: time_week only_negative
+  description: Combination test for за неделю (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: clickhouse
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_time_week_tags_filter
+  name: time_week tags_filter
+  description: Combination test for за неделю (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: clickhouse
+      tags:
+      - analytics_query
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_time_week_top_k_1
+  name: time_week top_k_1
+  description: Combination test for за неделю (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 1
+      domain: clickhouse
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 1
+- id: combo_time_week_min_similarity
+  name: time_week min_similarity
+  description: Combination test for за неделю (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: clickhouse
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_time_week_min_score
+  name: time_week min_score
+  description: Combination test for за неделю (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: clickhouse
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_time_week_weighted
+  name: time_week weighted
+  description: Combination test for за неделю (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: clickhouse
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_time_week_diversity
+  name: time_week diversity
+  description: Combination test for за неделю (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: за неделю
+    options:
+      top_k: 5
+      domain: clickhouse
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-004
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_clarify_base
+  name: clarify base
+  description: Combination test for уточни (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: meta
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_clarify_all_domains
+  name: clarify all_domains
+  description: Combination test for уточни (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_clarify_only_positive
+  name: clarify only_positive
+  description: Combination test for уточни (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: meta
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_clarify_only_negative
+  name: clarify only_negative
+  description: Combination test for уточни (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: meta
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_clarify_tags_filter
+  name: clarify tags_filter
+  description: Combination test for уточни (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: meta
+      tags:
+      - clarification
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_clarify_top_k_1
+  name: clarify top_k_1
+  description: Combination test for уточни (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 1
+      domain: meta
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 1
+- id: combo_clarify_min_similarity
+  name: clarify min_similarity
+  description: Combination test for уточни (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: meta
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_clarify_min_score
+  name: clarify min_score
+  description: Combination test for уточни (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: meta
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_clarify_weighted
+  name: clarify weighted
+  description: Combination test for уточни (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: meta
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_clarify_diversity
+  name: clarify diversity
+  description: Combination test for уточни (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: уточни
+    options:
+      top_k: 5
+      domain: meta
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-005
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_default_policy_base
+  name: default_policy base
+  description: Combination test for создать правило (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: policy
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-201
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_default_policy_all_domains
+  name: default_policy all_domains
+  description: Combination test for создать правило (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-201
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_default_policy_only_positive
+  name: default_policy only_positive
+  description: Combination test for создать правило (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: policy
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_default_policy_only_negative
+  name: default_policy only_negative
+  description: Combination test for создать правило (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: policy
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_default_policy_tags_filter
+  name: default_policy tags_filter
+  description: Combination test for создать правило (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: policy
+      tags:
+      - policy_create
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-201
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_default_policy_top_k_1
+  name: default_policy top_k_1
+  description: Combination test for создать правило (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 1
+      domain: policy
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-201
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 1
+- id: combo_default_policy_min_similarity
+  name: default_policy min_similarity
+  description: Combination test for создать правило (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: policy
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-201
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_default_policy_min_score
+  name: default_policy min_score
+  description: Combination test for создать правило (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: policy
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-201
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_default_policy_weighted
+  name: default_policy weighted
+  description: Combination test for создать правило (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: policy
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-201
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_default_policy_diversity
+  name: default_policy diversity
+  description: Combination test for создать правило (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: создать правило
+    options:
+      top_k: 5
+      domain: policy
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-201
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_aggregation_base
+  name: aggregation base
+  description: Combination test for по приложениям (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: clickhouse
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_aggregation_all_domains
+  name: aggregation all_domains
+  description: Combination test for по приложениям (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_aggregation_only_positive
+  name: aggregation only_positive
+  description: Combination test for по приложениям (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: clickhouse
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_aggregation_only_negative
+  name: aggregation only_negative
+  description: Combination test for по приложениям (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: clickhouse
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_aggregation_tags_filter
+  name: aggregation tags_filter
+  description: Combination test for по приложениям (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: clickhouse
+      tags:
+      - analytics_query
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_aggregation_top_k_1
+  name: aggregation top_k_1
+  description: Combination test for по приложениям (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 1
+      domain: clickhouse
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 1
+- id: combo_aggregation_min_similarity
+  name: aggregation min_similarity
+  description: Combination test for по приложениям (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: clickhouse
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_aggregation_min_score
+  name: aggregation min_score
+  description: Combination test for по приложениям (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: clickhouse
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_aggregation_weighted
+  name: aggregation weighted
+  description: Combination test for по приложениям (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: clickhouse
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_aggregation_diversity
+  name: aggregation diversity
+  description: Combination test for по приложениям (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: по приложениям
+    options:
+      top_k: 5
+      domain: clickhouse
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-302
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_prom_rate_base
+  name: prom_rate base
+  description: Combination test for rate rps (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: prometheus
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_prom_rate_all_domains
+  name: prom_rate all_domains
+  description: Combination test for rate rps (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_prom_rate_only_positive
+  name: prom_rate only_positive
+  description: Combination test for rate rps (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: prometheus
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_prom_rate_only_negative
+  name: prom_rate only_negative
+  description: Combination test for rate rps (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: prometheus
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_prom_rate_tags_filter
+  name: prom_rate tags_filter
+  description: Combination test for rate rps (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: prometheus
+      tags:
+      - metric_query
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_prom_rate_top_k_1
+  name: prom_rate top_k_1
+  description: Combination test for rate rps (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 1
+      domain: prometheus
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 1
+- id: combo_prom_rate_min_similarity
+  name: prom_rate min_similarity
+  description: Combination test for rate rps (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: prometheus
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_prom_rate_min_score
+  name: prom_rate min_score
+  description: Combination test for rate rps (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: prometheus
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_prom_rate_weighted
+  name: prom_rate weighted
+  description: Combination test for rate rps (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: prometheus
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_prom_rate_diversity
+  name: prom_rate diversity
+  description: Combination test for rate rps (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: rate rps
+    options:
+      top_k: 5
+      domain: prometheus
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-303
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_popular_base
+  name: popular base
+  description: Combination test for популярные (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: clickhouse
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_popular_all_domains
+  name: popular all_domains
+  description: Combination test for популярные (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_popular_only_positive
+  name: popular only_positive
+  description: Combination test for популярные (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: clickhouse
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_popular_only_negative
+  name: popular only_negative
+  description: Combination test for популярные (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: clickhouse
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+- id: combo_popular_tags_filter
+  name: popular tags_filter
+  description: Combination test for популярные (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: clickhouse
+      tags:
+      - analytics_query
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_popular_top_k_1
+  name: popular top_k_1
+  description: Combination test for популярные (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 1
+      domain: clickhouse
+      include_negative: false
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-202
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 1
+- id: combo_popular_min_similarity
+  name: popular min_similarity
+  description: Combination test for популярные (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: clickhouse
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-202
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_popular_min_score
+  name: popular min_score
+  description: Combination test for популярные (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: clickhouse
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-202
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_popular_weighted
+  name: popular weighted
+  description: Combination test for популярные (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: clickhouse
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_popular_diversity
+  name: popular diversity
+  description: Combination test for популярные (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: популярные
+    options:
+      top_k: 5
+      domain: clickhouse
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-202
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_negative_base
+  name: calls_negative base
+  description: Combination test for блокировка звонков (base)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: policy
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-101
+    - pat-001
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_calls_negative_all_domains
+  name: calls_negative all_domains
+  description: Combination test for блокировка звонков (all_domains)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: null
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-101
+    - pat-001
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+- id: combo_calls_negative_only_positive
+  name: calls_negative only_positive
+  description: Combination test for блокировка звонков (only_positive)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: policy
+      pattern_types:
+      - positive
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_negative_only_negative
+  name: calls_negative only_negative
+  description: Combination test for блокировка звонков (only_negative)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: policy
+      pattern_types:
+      - negative
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-101
+    min_precision: 0.25
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_negative_tags_filter
+  name: calls_negative tags_filter
+  description: Combination test for блокировка звонков (tags_filter)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: policy
+      tags:
+      - anti_pattern
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-101
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_negative_top_k_1
+  name: calls_negative top_k_1
+  description: Combination test for блокировка звонков (top_k_1)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 1
+      domain: policy
+      include_negative: true
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 1
+  quality:
+    expected_ids:
+    - pat-101
+    - pat-001
+    min_precision: 0.5
+    min_recall: 0.5
+    k: 1
+- id: combo_calls_negative_min_similarity
+  name: calls_negative min_similarity
+  description: Combination test for блокировка звонков (min_similarity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: policy
+      min_similarity: 0.1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_negative_min_score
+  name: calls_negative min_score
+  description: Combination test for блокировка звонков (min_score)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: policy
+      min_score: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    min_precision: 0.5
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_negative_weighted
+  name: calls_negative weighted
+  description: Combination test for блокировка звонков (weighted)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: policy
+      ranking_weights:
+        similarity: 0.5
+        confidence: 0.2
+        recency: 0.1
+        success_rate: 0.2
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-001
+    min_precision: 0.2
+    min_recall: 0.8
+    k: 5
+- id: combo_calls_negative_diversity
+  name: calls_negative diversity
+  description: Combination test for блокировка звонков (diversity)
+  priority: medium
+  setup:
+  - load_all_fixtures: true
+  action:
+    type: retrieve
+    query: блокировка звонков
+    options:
+      top_k: 5
+      domain: policy
+      include_negative: true
+      diversity:
+        enabled: true
+        min_types: 1
+  assertions:
+  - type: array_length
+    field: result.patterns
+    max: 5
+  quality:
+    expected_ids:
+    - pat-101
+    - pat-001
+    min_precision: 0.2
+    min_recall: 0.5
+    k: 5
+summary:
+  total_tests: 100

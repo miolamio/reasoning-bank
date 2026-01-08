@@ -1,0 +1,50 @@
+storage:
+  qdrant_url: "http://localhost:6333"
+  collection_name: "reasoningbank"
+  link_collection_name: "reasoningbank_links"
+
+embedding:
+  openai:
+    api_key: ""
+    base_url: "https://api.openai.com/v1"
+    model: "text-embedding-3-small"
+    dimensions: 1536
+  alllam:
+    api_key: ""
+    base_url: ""
+    model: ""
+    dimensions: 0
+
+retrieval:
+  top_k: 5
+  recency_days: 30
+  weights:
+    similarity: 0.4
+    confidence: 0.3
+    recency: 0.1
+    success_rate: 0.2
+
+metrics:
+  enabled: true
+  address: ":9090"
+
+api:
+  address: ":8080"
+  api_key: ""
+
+grpc:
+  enabled: true
+  address: ":50051"
+
+llm:
+  openai:
+    api_key: ""
+    base_url: "https://api.openai.com/v1"
+    model: "gpt-4.1-mini"
+    max_tokens: 512
+
+mcp:
+  enabled: true
+  transport: "stdio"
+  name: "reasoning-bank"
+  version: "1.0.0"

@@ -1,0 +1,8 @@
+.env.local
+.env.*.local
+.env
+.DS_Store
+__pycache__/
+tests/reports/
+.internal/
+.internel/

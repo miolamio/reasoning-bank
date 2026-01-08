@@ -1,0 +1,309 @@
+# ReasoningBank Base Tests - Retrieval Operations
+# GROUP 2: Проверка семантического поиска
+
+version: "1.0"
+group: "retrieval"
+description: "Tests for pattern retrieval and semantic search"
+
+# ============================================================================
+# TEST CONFIGURATION
+# ============================================================================
+
+config:
+  fixtures: "fixtures/patterns.yaml"
+  mock_embeddings: true
+  timeout_ms: 10000  # Retrieval may take longer
+
+# ============================================================================
+# TESTS
+# ============================================================================
+
+tests:
+  # --------------------------------------------------------------------------
+  # Basic Retrieval
+  # --------------------------------------------------------------------------
+
+  - id: "retrieve_001"
+    name: "retrieve_exact_keyword_match"
+    description: "Поиск по точному совпадению ключевых слов"
+    priority: critical
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003", "pat-004", "pat-005"]
+    
+    action:
+      type: retrieve
+      query: "звонки"
+      options:
+        top_k: 5
+        domain: null  # All domains
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: array_not_empty
+        field: result.patterns
+      - type: array_contains
+        field: result.patterns
+        condition:
+          field: id
+          equals: "pat-001"  # SUB_PROTOCOL pattern has "звонки" keyword
+      - type: first_match
+        field: result.patterns[0].keywords
+        contains: "звонки"
+
+  - id: "retrieve_002"
+    name: "retrieve_semantic_similarity"
+    description: "Поиск по семантической близости (не точное совпадение)"
+    priority: critical
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003", "pat-004"]
+    
+    action:
+      type: retrieve
+      query: "как заблокировать голосовые вызовы в мессенджере"
+      options:
+        top_k: 3
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: array_not_empty
+        field: result.patterns
+      # Should find call-blocking pattern even without exact keywords
+      - type: any_match
+        field: result.patterns
+        condition:
+          field: title
+          contains: "звонков"
+
+  - id: "retrieve_003"
+    name: "retrieve_respects_domain_filter"
+    description: "Фильтрация результатов по домену"
+    priority: critical
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003", "pat-004", "pat-303"]
+    
+    action:
+      type: retrieve
+      query: "топ приложений"
+      options:
+        top_k: 5
+        domain: "clickhouse"
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: all_match
+        field: result.patterns
+        condition:
+          field: domain
+          equals: "clickhouse"
+      - type: none_match
+        field: result.patterns
+        condition:
+          field: domain
+          equals: "policy"
+
+  - id: "retrieve_004"
+    name: "retrieve_top_k_limit"
+    description: "Ограничение количества результатов top_k"
+    priority: high
+    
+    setup:
+      - load_all_fixtures: true
+    
+    action:
+      type: retrieve
+      query: "приложение"
+      options:
+        top_k: 3
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: array_length
+        field: result.patterns
+        max: 3
+
+  - id: "retrieve_005"
+    name: "retrieve_empty_result_handling"
+    description: "Корректная обработка пустого результата"
+    priority: high
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002"]
+    
+    action:
+      type: retrieve
+      query: "квантовые вычисления нейросетей блокчейн"  # Unrelated query
+      options:
+        top_k: 5
+        min_similarity: 0.8  # High threshold
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: array_empty_or_low_score
+        field: result.patterns
+        max_score: 0.5
+
+  # --------------------------------------------------------------------------
+  # Pattern Type Filtering
+  # --------------------------------------------------------------------------
+
+  - id: "retrieve_006"
+    name: "retrieve_includes_negative_patterns"
+    description: "Включение negative паттернов в результаты"
+    priority: high
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-101"]  # Positive and negative about calls
+    
+    action:
+      type: retrieve
+      query: "заблокировать звонки"
+      options:
+        top_k: 5
+        include_negative: true
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: any_match
+        field: result.patterns
+        condition:
+          field: pattern_type
+          equals: "negative"
+      - type: any_match
+        field: result.patterns
+        condition:
+          field: pattern_type
+          equals: "positive"
+
+  - id: "retrieve_007"
+    name: "retrieve_excludes_negative_when_disabled"
+    description: "Исключение negative паттернов когда include_negative=false"
+    priority: medium
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-101"]
+    
+    action:
+      type: retrieve
+      query: "заблокировать звонки"
+      options:
+        top_k: 5
+        include_negative: false
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: none_match
+        field: result.patterns
+        condition:
+          field: pattern_type
+          equals: "negative"
+
+  - id: "retrieve_008"
+    name: "retrieve_includes_default_patterns"
+    description: "Default паттерны всегда включаются"
+    priority: medium
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-201"]  # Positive and default
+    
+    action:
+      type: retrieve
+      query: "создать правило"
+      options:
+        top_k: 5
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: any_match
+        field: result.patterns
+        condition:
+          field: pattern_type
+          equals: "default"
+
+  # --------------------------------------------------------------------------
+  # Multi-domain Retrieval
+  # --------------------------------------------------------------------------
+
+  - id: "retrieve_009"
+    name: "retrieve_cross_domain"
+    description: "Поиск по всем доменам без фильтра"
+    priority: medium
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-003", "pat-303"]
+    
+    action:
+      type: retrieve
+      query: "показать статистику"
+      options:
+        top_k: 10
+        domain: null  # All domains
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: multiple_domains
+        field: result.patterns
+        min_domains: 2
+
+  - id: "retrieve_010"
+    name: "retrieve_with_tags_filter"
+    description: "Фильтрация по тегам"
+    priority: low
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003"]
+    
+    action:
+      type: retrieve
+      query: "создать правило блокировки"
+      options:
+        top_k: 5
+        tags: ["policy_create"]
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: all_match
+        field: result.patterns
+        condition:
+          field: tags
+          contains: "policy_create"
+
+# ============================================================================
+# TEST SUMMARY
+# ============================================================================
+
+summary:
+  total_tests: 10
+  critical: 3
+  high: 4
+  medium: 3
+  
+  coverage:
+    - "Keyword-based retrieval"
+    - "Semantic similarity search"
+    - "Domain filtering"
+    - "Pattern type filtering"
+    - "Top-k limiting"
+    - "Empty result handling"

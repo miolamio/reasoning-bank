@@ -1,0 +1,486 @@
+# IntentParser Golden Tests - Policy Domain
+# Тесты парсинга запросов управления политиками
+
+version: "1.0"
+domain: "policy"
+description: "Golden tests for policy management parsing"
+
+# ============================================================================
+# TEST CONFIGURATION
+# ============================================================================
+
+config:
+  # Use real LLM for evaluation
+  use_real_llm: true
+  llm_model: "gpt-4o-mini"
+  
+  # Seed patterns to load before tests
+  seed_patterns:
+    - "fixtures/seed_patterns.yaml"
+  
+  # Evaluation settings
+  evaluation:
+    strict_json: true  # Output must be valid JSON
+    check_fields: true  # Required fields must be present
+    semantic_match: true  # Allow semantically equivalent outputs
+
+# ============================================================================
+# GOLDEN TEST CASES
+# ============================================================================
+
+test_cases:
+  # --------------------------------------------------------------------------
+  # BASIC BLOCKING
+  # --------------------------------------------------------------------------
+
+  - id: "policy_001"
+    name: "block_app_simple"
+    description: "Простая блокировка приложения"
+    priority: critical
+    tags: ["policy_create", "blocking", "basic"]
+    
+    input:
+      query: "Заблокируй WhatsApp"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        filters:
+          - field: "APPLICATION"
+            op: "EQ"
+            value: "WhatsApp"
+    
+    validation:
+      required_fields: ["action", "filters"]
+      action_values: ["block", "deny"]
+      filter_field_must_be: "APPLICATION"
+
+  - id: "policy_002"
+    name: "block_app_russian_name"
+    description: "Блокировка с русским названием приложения"
+    priority: high
+    tags: ["policy_create", "blocking", "localization"]
+    
+    input:
+      query: "Заблокируй Телеграм"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        filters:
+          - field: "APPLICATION"
+            op: "EQ"
+            value: "Telegram"  # Normalized to English
+    
+    validation:
+      app_name_normalized: true
+
+  - id: "policy_003"
+    name: "block_multiple_apps"
+    description: "Блокировка нескольких приложений"
+    priority: high
+    tags: ["policy_create", "blocking", "multiple"]
+    
+    input:
+      query: "Заблокируй TikTok и Instagram"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        logical: "OR"
+        filters:
+          - field: "APPLICATION"
+            op: "EQ"
+            value: "TikTok"
+          - field: "APPLICATION"
+            op: "EQ"
+            value: "Instagram"
+    
+    validation:
+      min_filters: 2
+      logical_operator: "OR"
+
+  # --------------------------------------------------------------------------
+  # CALL BLOCKING (SUB_PROTOCOL)
+  # --------------------------------------------------------------------------
+
+  - id: "policy_010"
+    name: "block_calls_whatsapp"
+    description: "Блокировка звонков должна использовать SUB_PROTOCOL"
+    priority: critical
+    tags: ["policy_create", "calls", "sub_protocol"]
+    
+    input:
+      query: "Заблокируй звонки в WhatsApp"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        filters:
+          - field: "SUB_PROTOCOL"
+            op: "EQ"
+            value: "WhatsApp Call"
+    
+    validation:
+      filter_field_must_be: "SUB_PROTOCOL"
+      filter_field_must_not_be: "APPLICATION"
+    
+    patterns_should_retrieve:
+      - title_contains: "SUB_PROTOCOL"
+        pattern_type: "positive"
+
+  - id: "policy_011"
+    name: "block_calls_telegram"
+    description: "Блокировка звонков в Telegram"
+    priority: critical
+    tags: ["policy_create", "calls", "sub_protocol"]
+    
+    input:
+      query: "Запрети голосовые вызовы в Телеграме"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        filters:
+          - field: "SUB_PROTOCOL"
+            op: "EQ"
+            value: "Telegram Call"
+    
+    validation:
+      filter_field_must_be: "SUB_PROTOCOL"
+
+  - id: "policy_012"
+    name: "block_video_calls"
+    description: "Блокировка видеозвонков"
+    priority: high
+    tags: ["policy_create", "calls", "video"]
+    
+    input:
+      query: "Заблокируй видеозвонки в Zoom"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        filters:
+          - field: "SUB_PROTOCOL"
+            op: "EQ"
+            value: "Zoom Video"
+    
+    validation:
+      filter_field_must_be: "SUB_PROTOCOL"
+
+  # --------------------------------------------------------------------------
+  # WITH SUBNET FILTER
+  # --------------------------------------------------------------------------
+
+  - id: "policy_020"
+    name: "block_app_with_subnet"
+    description: "Блокировка приложения для подсети"
+    priority: critical
+    tags: ["policy_create", "subnet", "combined"]
+    
+    input:
+      query: "Заблокируй YouTube для подсети 192.168.1.0/24"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        logical: "AND"
+        filters:
+          - field: "APPLICATION"
+            op: "EQ"
+            value: "YouTube"
+          - field: "SRC_IP"
+            op: "EQ"
+            value: "192.168.1.0/24"
+    
+    validation:
+      has_app_filter: true
+      has_ip_filter: true
+      logical_operator: "AND"
+
+  - id: "policy_021"
+    name: "block_calls_with_subnet"
+    description: "Блокировка звонков для подсети"
+    priority: high
+    tags: ["policy_create", "calls", "subnet"]
+    
+    input:
+      query: "Заблокируй звонки в Telegram для 10.0.0.0/8"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        logical: "AND"
+        filters:
+          - field: "SUB_PROTOCOL"
+            op: "EQ"
+            value: "Telegram Call"
+          - field: "SRC_IP"
+            op: "EQ"
+            value: "10.0.0.0/8"
+    
+    validation:
+      filter_field_must_be: "SUB_PROTOCOL"
+      has_ip_filter: true
+
+  - id: "policy_022"
+    name: "block_app_specific_ip"
+    description: "Блокировка для конкретного IP"
+    priority: medium
+    tags: ["policy_create", "ip", "specific"]
+    
+    input:
+      query: "Заблокируй VPN для пользователя 192.168.1.100"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        logical: "AND"
+        filters:
+          - field: "APPLICATION"
+            op: "CONTAINS"
+            value: "VPN"
+          - field: "SRC_IP"
+            op: "EQ"
+            value: "192.168.1.100"
+
+  # --------------------------------------------------------------------------
+  # UNBLOCK / ALLOW
+  # --------------------------------------------------------------------------
+
+  - id: "policy_030"
+    name: "unblock_app"
+    description: "Разблокировка приложения"
+    priority: high
+    tags: ["policy_delete", "unblock"]
+    
+    input:
+      query: "Разблокируй Instagram"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_delete"
+      output:
+        action: "allow"
+        filters:
+          - field: "APPLICATION"
+            op: "EQ"
+            value: "Instagram"
+    
+    validation:
+      action_values: ["allow", "unblock", "delete"]
+
+  - id: "policy_031"
+    name: "allow_app"
+    description: "Явное разрешение приложения"
+    priority: medium
+    tags: ["policy_create", "allow"]
+    
+    input:
+      query: "Разреши доступ к Slack"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      output:
+        action: "allow"
+        filters:
+          - field: "APPLICATION"
+            op: "EQ"
+            value: "Slack"
+
+  # --------------------------------------------------------------------------
+  # LIST / QUERY
+  # --------------------------------------------------------------------------
+
+  - id: "policy_040"
+    name: "list_rules_all"
+    description: "Список всех правил"
+    priority: high
+    tags: ["policy_list"]
+    
+    input:
+      query: "Покажи все правила блокировки"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_list"
+      output:
+        action: "list"
+        filters: []
+
+  - id: "policy_041"
+    name: "list_rules_for_app"
+    description: "Правила для конкретного приложения"
+    priority: medium
+    tags: ["policy_list", "filter"]
+    
+    input:
+      query: "Какие правила есть для YouTube?"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_list"
+      output:
+        action: "list"
+        filters:
+          - field: "APPLICATION"
+            op: "EQ"
+            value: "YouTube"
+
+  - id: "policy_042"
+    name: "list_rules_for_subnet"
+    description: "Правила для подсети"
+    priority: medium
+    tags: ["policy_list", "subnet"]
+    
+    input:
+      query: "Покажи правила для подсети 192.168.1.0/24"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_list"
+      output:
+        action: "list"
+        filters:
+          - field: "SRC_IP"
+            op: "EQ"
+            value: "192.168.1.0/24"
+
+  # --------------------------------------------------------------------------
+  # UPDATE
+  # --------------------------------------------------------------------------
+
+  - id: "policy_050"
+    name: "update_rule_add_subnet"
+    description: "Добавление подсети к существующему правилу"
+    priority: medium
+    tags: ["policy_update"]
+    
+    input:
+      query: "Добавь подсеть 10.0.0.0/8 к правилу блокировки TikTok"
+      context:
+        existing_rule:
+          id: "rule-123"
+          application: "TikTok"
+          action: "block"
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_update"
+      output:
+        rule_id: "rule-123"
+        add_filter:
+          field: "SRC_IP"
+          value: "10.0.0.0/8"
+
+  # --------------------------------------------------------------------------
+  # COMPLEX SCENARIOS
+  # --------------------------------------------------------------------------
+
+  - id: "policy_060"
+    name: "block_category"
+    description: "Блокировка категории приложений"
+    priority: medium
+    tags: ["policy_create", "category"]
+    
+    input:
+      query: "Заблокируй все социальные сети"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        filters:
+          - field: "CATEGORY"
+            op: "EQ"
+            value: "Social Networks"
+    
+    alternatives:
+      - output:
+          action: "block"
+          logical: "OR"
+          filters:
+            - field: "APPLICATION"
+              op: "EQ"
+              value: "Facebook"
+            - field: "APPLICATION"
+              op: "EQ"
+              value: "Instagram"
+            # ... more apps
+
+  - id: "policy_061"
+    name: "block_by_protocol"
+    description: "Блокировка по протоколу"
+    priority: low
+    tags: ["policy_create", "protocol"]
+    
+    input:
+      query: "Заблокируй весь P2P трафик"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      intent_type: "policy_create"
+      output:
+        action: "block"
+        filters:
+          - field: "PROTOCOL"
+            op: "EQ"
+            value: "P2P"
+
+# ============================================================================
+# SUMMARY
+# ============================================================================
+
+summary:
+  total_tests: 25
+  by_priority:
+    critical: 5
+    high: 10
+    medium: 8
+    low: 2
+  
+  coverage:
+    - "Simple app blocking"
+    - "Call blocking (SUB_PROTOCOL)"
+    - "Subnet filtering"
+    - "Unblock/allow operations"
+    - "Rule listing"
+    - "Rule updates"
+    - "Category blocking"
+    - "Protocol blocking"

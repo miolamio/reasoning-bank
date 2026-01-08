@@ -1,0 +1,315 @@
+# ReasoningBank Base Tests - Ranking & Filtering
+# GROUP 3: Проверка ранжирования и фильтрации
+
+version: "1.0"
+group: "ranking"
+description: "Tests for multi-factor ranking and result filtering"
+
+# ============================================================================
+# TEST CONFIGURATION
+# ============================================================================
+
+config:
+  fixtures: "fixtures/patterns.yaml"
+  mock_embeddings: true
+  timeout_ms: 5000
+
+# ============================================================================
+# TESTS
+# ============================================================================
+
+tests:
+  # --------------------------------------------------------------------------
+  # Ranking by Confidence
+  # --------------------------------------------------------------------------
+
+  - id: "rank_001"
+    name: "ranking_by_confidence"
+    description: "Паттерны с высоким confidence ранжируются выше"
+    priority: critical
+    
+    setup:
+      # Create patterns with different confidence
+      - create_pattern:
+          id: "rank-high"
+          title: "Test Ranking High"
+          description: "Pattern about test ranking"
+          confidence: 0.95
+          keywords: ["ranking", "test"]
+      - create_pattern:
+          id: "rank-low"
+          title: "Test Ranking Low"
+          description: "Pattern about test ranking"
+          confidence: 0.50
+          keywords: ["ranking", "test"]
+    
+    action:
+      type: retrieve
+      query: "test ranking"
+      options:
+        top_k: 10
+        ranking_weights:
+          similarity: 0.3
+          confidence: 0.5  # Emphasize confidence
+          recency: 0.1
+          success_rate: 0.1
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: ordered_by
+        field: result.patterns
+        order_field: confidence
+        direction: desc
+      - type: first_match
+        field: result.patterns[0].id
+        equals: "rank-high"
+
+  - id: "rank_002"
+    name: "ranking_by_success_rate"
+    description: "Паттерны с высоким success_rate ранжируются выше"
+    priority: high
+    
+    setup:
+      - create_pattern:
+          id: "success-high"
+          title: "High Success Pattern"
+          description: "Pattern for ranking test"
+          keywords: ["success", "ranking"]
+          confidence: 0.80
+          success_count: 20
+          failure_count: 2  # 90.9% success rate
+      - create_pattern:
+          id: "success-low"
+          title: "Low Success Pattern"
+          description: "Pattern for ranking test"
+          keywords: ["success", "ranking"]
+          confidence: 0.80
+          success_count: 5
+          failure_count: 5  # 50% success rate
+    
+    action:
+      type: retrieve
+      query: "success ranking"
+      options:
+        top_k: 10
+        ranking_weights:
+          similarity: 0.3
+          confidence: 0.1
+          recency: 0.1
+          success_rate: 0.5  # Emphasize success rate
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: computed_field
+        field: result.patterns[0]
+        compute: "success_count / (success_count + failure_count)"
+        greater_than: 0.8
+
+  - id: "rank_003"
+    name: "ranking_by_recency"
+    description: "Недавно использованные паттерны ранжируются выше"
+    priority: high
+    
+    setup:
+      - create_pattern:
+          id: "recent-old"
+          title: "Old Pattern"
+          description: "Pattern for recency test"
+          keywords: ["recency", "test"]
+          last_used_at: "2024-01-01T00:00:00Z"
+      - create_pattern:
+          id: "recent-new"
+          title: "New Pattern"
+          description: "Pattern for recency test"
+          keywords: ["recency", "test"]
+          last_used_at: "2025-01-07T00:00:00Z"
+    
+    action:
+      type: retrieve
+      query: "recency test"
+      options:
+        top_k: 10
+        ranking_weights:
+          similarity: 0.3
+          confidence: 0.1
+          recency: 0.5  # Emphasize recency
+          success_rate: 0.1
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: first_match
+        field: result.patterns[0].id
+        equals: "recent-new"
+
+  # --------------------------------------------------------------------------
+  # Combined Ranking
+  # --------------------------------------------------------------------------
+
+  - id: "rank_004"
+    name: "ranking_combined_factors"
+    description: "Комбинированное ранжирование по всем факторам"
+    priority: critical
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003", "pat-004"]
+    
+    action:
+      type: retrieve
+      query: "заблокировать приложение"
+      options:
+        top_k: 5
+        ranking_weights:
+          similarity: 0.4
+          confidence: 0.3
+          recency: 0.1
+          success_rate: 0.2
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: exists
+        field: result.patterns[0].score
+      - type: descending
+        field: result.patterns
+        by: score
+
+  - id: "rank_005"
+    name: "ranking_default_weights"
+    description: "Дефолтные веса применяются корректно"
+    priority: medium
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002"]
+    
+    action:
+      type: retrieve
+      query: "test query"
+      options:
+        top_k: 5
+        # No ranking_weights specified - use defaults
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: exists
+        field: result.ranking_weights
+      - type: equals
+        field: result.ranking_weights.similarity
+        value: 0.4
+      - type: equals
+        field: result.ranking_weights.confidence
+        value: 0.3
+
+  # --------------------------------------------------------------------------
+  # Diversity Filter
+  # --------------------------------------------------------------------------
+
+  - id: "rank_006"
+    name: "diversity_filter_pattern_types"
+    description: "Результаты содержат mix паттернов разных типов"
+    priority: high
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-101", "pat-201"]  # positive, negative, default
+    
+    action:
+      type: retrieve
+      query: "звонки правило"
+      options:
+        top_k: 10
+        include_negative: true
+        diversity:
+          enabled: true
+          min_types: 2
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: distinct_values
+        field: result.patterns
+        by: pattern_type
+        min: 2
+
+  - id: "rank_007"
+    name: "diversity_filter_domains"
+    description: "Diversity filter по доменам (когда domain=null)"
+    priority: medium
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-003", "pat-303"]
+    
+    action:
+      type: retrieve
+      query: "статистика приложений"
+      options:
+        top_k: 10
+        domain: null
+        diversity:
+          enabled: true
+          max_per_domain: 2
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: max_per_group
+        field: result.patterns
+        group_by: domain
+        max: 2
+
+  # --------------------------------------------------------------------------
+  # Score Thresholds
+  # --------------------------------------------------------------------------
+
+  - id: "rank_008"
+    name: "min_score_threshold"
+    description: "Паттерны ниже min_score отфильтровываются"
+    priority: medium
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003"]
+    
+    action:
+      type: retrieve
+      query: "специфичный редкий запрос"
+      options:
+        top_k: 10
+        min_score: 0.7
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: all_match
+        field: result.patterns
+        condition:
+          field: score
+          greater_than_or_equal: 0.7
+
+# ============================================================================
+# TEST SUMMARY
+# ============================================================================
+
+summary:
+  total_tests: 8
+  critical: 2
+  high: 3
+  medium: 3
+  
+  coverage:
+    - "Confidence-based ranking"
+    - "Success rate ranking"
+    - "Recency ranking"
+    - "Combined multi-factor ranking"
+    - "Default weights"
+    - "Diversity filtering"
+    - "Score thresholds"

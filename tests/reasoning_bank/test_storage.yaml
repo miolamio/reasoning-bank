@@ -1,0 +1,430 @@
+# ReasoningBank Base Tests - Storage Operations
+# GROUP 1: Проверка базовых операций хранения
+
+version: "1.0"
+group: "storage"
+description: "Tests for pattern CRUD operations"
+
+# ============================================================================
+# TEST CONFIGURATION
+# ============================================================================
+
+config:
+  fixtures: "fixtures/patterns.yaml"
+  mock_embeddings: true
+  timeout_ms: 5000
+
+# ============================================================================
+# TESTS
+# ============================================================================
+
+tests:
+  # --------------------------------------------------------------------------
+  # CREATE Operations
+  # --------------------------------------------------------------------------
+
+  - id: "store_001"
+    name: "store_pattern_success"
+    description: "Успешное сохранение нового паттерна"
+    priority: critical
+    
+    action:
+      type: store
+      pattern:
+        pattern_type: positive
+        domain: policy
+        title: "Test Pattern Store"
+        description: "Test description"
+        reasoning: "Test reasoning"
+        content: "Test content"
+        keywords: ["test", "store"]
+        confidence: 0.8
+    
+    expected:
+      status: success
+      result:
+        id: "$generated_uuid"
+        version: 1
+        created_at: "$timestamp"
+        updated_at: "$timestamp"
+    
+    assertions:
+      - type: exists
+        field: result.id
+      - type: equals
+        field: result.version
+        value: 1
+      - type: equals
+        field: result.pattern_type
+        value: positive
+
+  - id: "store_002"
+    name: "store_pattern_generates_embedding"
+    description: "При сохранении генерируется embedding"
+    priority: critical
+    
+    action:
+      type: store
+      pattern:
+        pattern_type: positive
+        domain: policy
+        title: "Embedding Test Pattern"
+        description: "Pattern for testing embedding generation"
+        reasoning: "Should generate embedding"
+        content: "Content for embedding"
+        keywords: ["embedding", "test"]
+        confidence: 0.75
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: exists
+        field: result.embedding
+      - type: array_length
+        field: result.embedding
+        min: 100  # Should have embedding vector
+      - type: exists
+        field: result.embedding_model
+
+  - id: "store_003"
+    name: "store_pattern_with_all_fields"
+    description: "Сохранение паттерна со всеми полями"
+    priority: high
+    
+    action:
+      type: store
+      pattern:
+        pattern_type: negative
+        domain: clickhouse
+        title: "Full Pattern Test"
+        description: "Pattern with all fields populated"
+        reasoning: "Complete reasoning text"
+        content: "Detailed content with examples"
+        keywords: ["full", "complete", "all_fields"]
+        tags: ["test", "complete"]
+        confidence: 0.65
+        success_count: 5
+        failure_count: 2
+        source_type: manual
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: equals
+        field: result.pattern_type
+        value: negative
+      - type: equals
+        field: result.domain
+        value: clickhouse
+      - type: equals
+        field: result.confidence
+        value: 0.65
+      - type: equals
+        field: result.success_count
+        value: 5
+      - type: equals
+        field: result.failure_count
+        value: 2
+
+  - id: "store_004"
+    name: "store_pattern_validates_required_fields"
+    description: "Валидация обязательных полей при сохранении"
+    priority: high
+    
+    action:
+      type: store
+      pattern:
+        # Missing required fields: title, description
+        pattern_type: positive
+        domain: policy
+        confidence: 0.5
+    
+    expected:
+      status: error
+      error_type: validation_error
+    
+    assertions:
+      - type: contains
+        field: error.message
+        value: "title"
+
+  # --------------------------------------------------------------------------
+  # READ Operations
+  # --------------------------------------------------------------------------
+
+  - id: "get_001"
+    name: "get_pattern_exists"
+    description: "Получение существующего паттерна по ID"
+    priority: critical
+    
+    setup:
+      - load_fixture: "pat-001"
+    
+    action:
+      type: get
+      pattern_id: "pat-001"
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: equals
+        field: result.id
+        value: "pat-001"
+      - type: equals
+        field: result.title
+        value: "SUB_PROTOCOL для блокировки звонков"
+      - type: equals
+        field: result.pattern_type
+        value: positive
+
+  - id: "get_002"
+    name: "get_pattern_not_found"
+    description: "Ошибка при получении несуществующего паттерна"
+    priority: critical
+    
+    action:
+      type: get
+      pattern_id: "non-existent-id-12345"
+    
+    expected:
+      status: error
+      error_type: not_found
+    
+    assertions:
+      - type: contains
+        field: error.message
+        value: "not found"
+
+  - id: "list_001"
+    name: "list_patterns_all"
+    description: "Получение списка всех паттернов"
+    priority: high
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003"]
+    
+    action:
+      type: list
+      filter: {}
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: array_length
+        field: result.patterns
+        min: 3
+      - type: exists
+        field: result.total_count
+
+  - id: "list_002"
+    name: "list_patterns_by_domain"
+    description: "Фильтрация паттернов по домену"
+    priority: high
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003", "pat-004"]
+    
+    action:
+      type: list
+      filter:
+        domain: "policy"
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: all_match
+        field: result.patterns
+        condition:
+          field: domain
+          equals: "policy"
+
+  - id: "list_003"
+    name: "list_patterns_by_type"
+    description: "Фильтрация паттернов по типу"
+    priority: medium
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-101", "pat-201"]
+    
+    action:
+      type: list
+      filter:
+        pattern_type: "negative"
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: all_match
+        field: result.patterns
+        condition:
+          field: pattern_type
+          equals: "negative"
+
+  - id: "list_004"
+    name: "list_patterns_pagination"
+    description: "Пагинация списка паттернов"
+    priority: medium
+    
+    setup:
+      - load_fixtures: ["pat-001", "pat-002", "pat-003", "pat-004", "pat-005"]
+    
+    action:
+      type: list
+      filter:
+        limit: 2
+        offset: 0
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: array_length
+        field: result.patterns
+        equals: 2
+      - type: exists
+        field: result.cursor
+
+  # --------------------------------------------------------------------------
+  # UPDATE Operations
+  # --------------------------------------------------------------------------
+
+  - id: "update_001"
+    name: "update_pattern_fields"
+    description: "Обновление полей паттерна"
+    priority: critical
+    
+    setup:
+      - load_fixture: "pat-001"
+    
+    action:
+      type: update
+      pattern_id: "pat-001"
+      updates:
+        title: "Updated Title"
+        confidence: 0.95
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: equals
+        field: result.title
+        value: "Updated Title"
+      - type: equals
+        field: result.confidence
+        value: 0.95
+      - type: greater_than
+        field: result.version
+        value: 1
+
+  - id: "update_002"
+    name: "update_pattern_increments_version"
+    description: "Версия увеличивается при обновлении"
+    priority: high
+    
+    setup:
+      - load_fixture: "pat-001"
+    
+    action:
+      type: update
+      pattern_id: "pat-001"
+      updates:
+        description: "Modified description"
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: equals
+        field: result.version
+        value: 2
+      - type: not_equals
+        field: result.updated_at
+        value: "$setup.created_at"
+
+  - id: "update_003"
+    name: "update_pattern_regenerates_embedding"
+    description: "Embedding обновляется при изменении контента"
+    priority: high
+    
+    setup:
+      - load_fixture: "pat-001"
+      - capture: "original_embedding"
+    
+    action:
+      type: update
+      pattern_id: "pat-001"
+      updates:
+        title: "Completely Different Title About Networks"
+        description: "New description about networking concepts"
+    
+    expected:
+      status: success
+    
+    assertions:
+      - type: not_equals
+        field: result.embedding
+        value: "$captured.original_embedding"
+
+  # --------------------------------------------------------------------------
+  # DELETE Operations
+  # --------------------------------------------------------------------------
+
+  - id: "delete_001"
+    name: "delete_pattern_success"
+    description: "Успешное удаление паттерна"
+    priority: critical
+    
+    setup:
+      - load_fixture: "pat-001"
+    
+    action:
+      type: delete
+      pattern_id: "pat-001"
+    
+    expected:
+      status: success
+    
+    verify:
+      - action:
+          type: get
+          pattern_id: "pat-001"
+        expected:
+          status: error
+          error_type: not_found
+
+  - id: "delete_002"
+    name: "delete_pattern_not_found"
+    description: "Ошибка при удалении несуществующего паттерна"
+    priority: medium
+    
+    action:
+      type: delete
+      pattern_id: "non-existent-id"
+    
+    expected:
+      status: error
+      error_type: not_found
+
+# ============================================================================
+# TEST SUMMARY
+# ============================================================================
+
+summary:
+  total_tests: 12
+  critical: 5
+  high: 5
+  medium: 2
+  
+  coverage:
+    - "Pattern CRUD operations"
+    - "Field validation"
+    - "Embedding generation"
+    - "Version management"
+    - "Filtering and pagination"

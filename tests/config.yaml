@@ -1,0 +1,256 @@
+# ReasoningBank Test Configuration
+# Конфигурация для запуска тестов
+
+version: "1.0"
+
+# ============================================================================
+# ENVIRONMENT SETTINGS
+# ============================================================================
+
+environments:
+  # Local development
+  local:
+    storage:
+      type: qdrant
+      address: "localhost:6333"
+      collection: "rb_test"
+
+    api:
+      base_url: "http://localhost:8080"
+      timeout_ms: 5000
+    
+    embedding:
+      provider: mock  # Use pre-computed embeddings
+      fallback: ollama
+      ollama:
+        address: "http://localhost:11434"
+        model: "nomic-embed-text"
+    
+    llm:
+      provider: mock  # Use cached responses
+      fallback: ollama
+      ollama:
+        address: "http://localhost:11434"
+        model: "llama3.1"
+  
+  # CI/CD environment
+  ci:
+    storage:
+      type: qdrant
+      address: "qdrant:6334"  # Docker service name
+      collection: "rb_test_ci"
+    
+    embedding:
+      provider: mock
+    
+    llm:
+      provider: mock
+  
+  # Evaluation environment (real LLM)
+  eval:
+    storage:
+      type: qdrant
+      address: "localhost:6334"
+      collection: "rb_test_eval"
+    
+    embedding:
+      provider: openai
+      openai:
+        model: "text-embedding-3-small"
+        api_key: "${OPENAI_API_KEY}"
+    
+    llm:
+      provider: openai
+      openai:
+        model: "gpt-4.1-mini"
+        api_key: "${OPENAI_API_KEY}"
+
+# ============================================================================
+# TEST SUITES
+# ============================================================================
+
+suites:
+  # Base ReasoningBank tests (mock, fast)
+  reasoning_bank_base:
+    description: "Базовые тесты ReasoningBank Memory Engine"
+    environment: local
+    tests:
+      - "reasoning_bank/test_storage.yaml"
+      - "reasoning_bank/test_retrieval.yaml"
+      - "reasoning_bank/test_ranking.yaml"
+      - "reasoning_bank/test_metrics.yaml"
+      - "reasoning_bank/test_integration.yaml"
+      - "reasoning_bank/test_query_combinations.yaml"
+    
+    options:
+      parallel: true
+      timeout_per_test_ms: 5000
+      fail_fast: false
+      mock_embeddings: true
+      mock_llm: true
+  
+  # IntentParser golden tests (real LLM for evaluation)
+  intent_parser_golden:
+    description: "Golden tests для IntentParser"
+    environment: eval
+    tests:
+      - "intent_parser/golden_policy.yaml"
+      - "intent_parser/golden_clickhouse.yaml"
+      - "intent_parser/golden_edge_cases.yaml"
+    
+    options:
+      parallel: false  # Sequential for deterministic results
+      timeout_per_test_ms: 30000
+      fail_fast: false
+      mock_embeddings: false
+      mock_llm: false
+      retries: 2  # Retry on LLM failures
+  
+  # Quick smoke test
+  smoke:
+    description: "Быстрая проверка работоспособности"
+    environment: local
+    tests:
+      - "reasoning_bank/test_integration.yaml"
+    
+    options:
+      parallel: false
+      timeout_per_test_ms: 10000
+      fail_fast: true
+      mock_embeddings: true
+
+# ============================================================================
+# REPORTING
+# ============================================================================
+
+reporting:
+  # Output formats
+  formats:
+    - console  # Real-time output
+    - json     # Machine-readable
+    - html     # Human-readable report
+  
+  # Output directory
+  output_dir: "reports"
+  
+  # Report naming
+  filename_template: "test_report_{suite}_{timestamp}"
+  
+  # Metrics to track
+  metrics:
+    - total_tests
+    - passed
+    - failed
+    - skipped
+    - duration_ms
+    - pass_rate_percent
+  
+  # Per-group breakdown
+  group_by:
+    - suite
+    - group
+    - priority
+
+# ============================================================================
+# ASSERTIONS
+# ============================================================================
+
+assertions:
+  # Built-in assertion types
+  types:
+    equals:
+      description: "Exact value match"
+      
+    not_equals:
+      description: "Value must be different"
+      
+    contains:
+      description: "String contains substring"
+      
+    greater_than:
+      description: "Numeric comparison >"
+      
+    greater_than_or_equal:
+      description: "Numeric comparison >="
+      
+    less_than:
+      description: "Numeric comparison <"
+      
+    less_than_or_equal:
+      description: "Numeric comparison <="
+      
+    approximately_equals:
+      description: "Float comparison with tolerance"
+      params: ["tolerance"]
+      
+    array_length:
+      description: "Array length check"
+      params: ["min", "max", "equals"]
+      
+    array_contains:
+      description: "Array contains element matching condition"
+      params: ["condition"]
+      
+    array_not_empty:
+      description: "Array has at least one element"
+      
+    all_match:
+      description: "All array elements match condition"
+      params: ["condition"]
+      
+    any_match:
+      description: "At least one array element matches"
+      params: ["condition"]
+      
+    none_match:
+      description: "No array elements match condition"
+      params: ["condition"]
+      
+    exists:
+      description: "Field exists and is not null"
+      
+    timestamp_recent:
+      description: "Timestamp within recent window"
+      params: ["within_seconds"]
+      
+    ordered_by:
+      description: "Array is sorted by field"
+      params: ["order_field", "direction"]
+
+# ============================================================================
+# FIXTURES
+# ============================================================================
+
+fixtures:
+  # Pre-computed embeddings for mock mode
+  embeddings:
+    file: "reasoning_bank/fixtures/embeddings.json"
+    model: "text-embedding-3-small"
+    dimensions: 1536
+  
+  # Cached LLM responses for mock mode
+  llm_cache:
+    file: "intent_parser/fixtures/llm_cache.json"
+    model: "gpt-4o-mini"
+  
+  # Seed patterns
+  patterns:
+    file: "reasoning_bank/fixtures/patterns.yaml"
+
+# ============================================================================
+# THRESHOLDS
+# ============================================================================
+
+thresholds:
+  # Minimum pass rates by priority
+  pass_rate:
+    critical: 100  # All critical tests must pass
+    high: 95       # 95% of high priority
+    medium: 90     # 90% of medium priority
+    low: 80        # 80% of low priority
+  
+  # Performance thresholds
+  performance:
+    retrieval_p95_ms: 50
+    store_p95_ms: 100
+    full_cycle_p95_ms: 500

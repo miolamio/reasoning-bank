@@ -1,0 +1,381 @@
+# ReasoningBank Test Fixtures - Sample Patterns
+# These patterns are used across all base tests
+
+version: "1.0"
+description: "Test patterns for ReasoningBank Memory Engine"
+
+patterns:
+  # ============================================================================
+  # POSITIVE PATTERNS
+  # ============================================================================
+  
+  - id: "pat-001"
+    pattern_type: positive
+    domain: policy
+    title: "SUB_PROTOCOL для блокировки звонков"
+    description: "Используй SUB_PROTOCOL вместо APPLICATION для блокировки звонков"
+    reasoning: |
+      Звонки — это функция внутри приложения. Использование SUB_PROTOCOL 
+      позволяет заблокировать только звонки, сохранив доступ к сообщениям.
+    content: |
+      При запросе на блокировку звонков:
+      1. Определи приложение
+      2. Используй поле SUB_PROTOCOL
+      3. Значение: "{APP_NAME} Call"
+    keywords:
+      - звонки
+      - calls
+      - voip
+      - голосовые
+      - видеозвонки
+    tags:
+      - policy_create
+      - blocking
+      - calls
+    confidence: 0.9
+    success_count: 15
+    failure_count: 1
+    usage_count: 16
+
+  - id: "pat-002"
+    pattern_type: positive
+    domain: policy
+    title: "Структура AND для комбинированных фильтров"
+    description: "Используй logical AND для объединения разных типов фильтров"
+    reasoning: |
+      Когда нужно применить несколько условий (приложение + подсеть),
+      объединяй их через AND для точного matching.
+    content: |
+      Шаблон для комбинированных правил:
+      {
+        "logical": "AND",
+        "filters": [
+          {"field": "APPLICATION", ...},
+          {"field": "SRC_IP", ...}
+        ]
+      }
+    keywords:
+      - подсеть
+      - subnet
+      - ip
+      - комбинация
+      - несколько условий
+    tags:
+      - policy_create
+      - combined_filters
+    confidence: 0.85
+    success_count: 10
+    failure_count: 2
+    usage_count: 12
+
+  - id: "pat-003"
+    pattern_type: positive
+    domain: clickhouse
+    title: "Default limit для top-N запросов"
+    description: "Используй limit: 10 когда количество не указано явно"
+    reasoning: |
+      Пользователи часто просят "топ приложений" без указания количества.
+      10 — оптимальное значение по умолчанию.
+    content: |
+      При отсутствии явного количества в запросе:
+      - "топ приложений" → limit: 10
+      - "самые популярные" → limit: 10
+    keywords:
+      - топ
+      - top
+      - популярные
+      - рейтинг
+      - лучшие
+    tags:
+      - analytics_query
+      - top_n
+    confidence: 0.88
+    success_count: 20
+    failure_count: 3
+    usage_count: 23
+
+  - id: "pat-004"
+    pattern_type: positive
+    domain: clickhouse
+    title: "Time range parsing"
+    description: "Маппинг временных выражений на конкретные периоды"
+    reasoning: |
+      Пользователи используют разные формулировки для временных периодов.
+      Нужен консистентный маппинг.
+    content: |
+      Маппинг:
+      - "за день/сегодня" → 1d
+      - "за неделю" → 7d
+      - "за месяц" → 30d
+      - "за год" → 365d
+      - "вчера" → yesterday (specific date)
+    keywords:
+      - день
+      - неделя
+      - месяц
+      - год
+      - период
+      - время
+    tags:
+      - analytics_query
+      - time_series
+    confidence: 0.92
+    success_count: 25
+    failure_count: 2
+    usage_count: 27
+
+  - id: "pat-005"
+    pattern_type: positive
+    domain: meta
+    title: "Clarification для неоднозначных запросов"
+    description: "Запрашивай уточнение при неоднозначности"
+    reasoning: |
+      Лучше запросить уточнение, чем угадывать неправильно.
+      Это повышает точность и доверие пользователя.
+    content: |
+      Триггеры для clarification:
+      - Неизвестное приложение
+      - Множественная интерпретация
+      - Отсутствие ключевой информации
+    keywords:
+      - неизвестно
+      - уточни
+      - какой именно
+      - что имеется в виду
+    tags:
+      - clarification
+      - disambiguation
+    confidence: 0.80
+    success_count: 8
+    failure_count: 2
+    usage_count: 10
+
+  # ============================================================================
+  # NEGATIVE PATTERNS (Anti-patterns)
+  # ============================================================================
+
+  - id: "pat-101"
+    pattern_type: negative
+    domain: policy
+    title: "Не используй APPLICATION для блокировки звонков"
+    description: "APPLICATION блокирует всё приложение, не только звонки"
+    reasoning: |
+      Если пользователь хочет заблокировать звонки, но оставить сообщения,
+      использование APPLICATION заблокирует ВСЁ — это ошибка.
+    content: |
+      НЕПРАВИЛЬНО:
+      {"field": "APPLICATION", "value": "WhatsApp"} — блокирует всё
+      
+      ПРАВИЛЬНО:
+      {"field": "SUB_PROTOCOL", "value": "WhatsApp Call"} — только звонки
+    keywords:
+      - звонки
+      - calls
+      - блокировка звонков
+    tags:
+      - policy_create
+      - anti_pattern
+    confidence: 0.95
+    success_count: 0
+    failure_count: 12
+    usage_count: 12
+
+  - id: "pat-102"
+    pattern_type: negative
+    domain: clickhouse
+    title: "Не используй placeholders вместо реальных значений"
+    description: "Никогда не подставляй TOP_USER, UNKNOWN и подобные placeholder'ы"
+    reasoning: |
+      Placeholder'ы не являются валидными значениями и приведут к ошибке
+      или некорректным результатам.
+    content: |
+      ЗАПРЕЩЕНО использовать:
+      - TOP_USER
+      - UNKNOWN
+      - PLACEHOLDER
+      - ANY_VALUE
+      
+      Если значение неизвестно — запроси clarification.
+    keywords:
+      - пользователь
+      - user
+      - топ
+      - главный
+    tags:
+      - analytics_query
+      - anti_pattern
+    confidence: 0.93
+    success_count: 0
+    failure_count: 8
+    usage_count: 8
+
+  - id: "pat-103"
+    pattern_type: negative
+    domain: policy
+    title: "Не создавай дублирующиеся правила"
+    description: "Проверяй существующие правила перед созданием новых"
+    reasoning: |
+      Дублирующиеся правила создают конфликты и усложняют управление.
+    content: |
+      Перед созданием правила:
+      1. Проверь существующие правила для того же приложения
+      2. Если правило существует — предложи обновление
+      3. Не создавай новое, если можно модифицировать существующее
+    keywords:
+      - создай
+      - добавь
+      - новое правило
+    tags:
+      - policy_create
+      - anti_pattern
+    confidence: 0.78
+    success_count: 0
+    failure_count: 5
+    usage_count: 5
+
+  # ============================================================================
+  # DEFAULT PATTERNS
+  # ============================================================================
+
+  - id: "pat-201"
+    pattern_type: default
+    domain: policy
+    title: "Дефолтные значения для нового правила"
+    description: "Значения по умолчанию при создании правил"
+    reasoning: |
+      Консистентные defaults упрощают создание правил и уменьшают ошибки.
+    content: |
+      Defaults:
+      - action: "block" (если не указано иное)
+      - priority: 100
+      - enabled: true
+      - direction: "both"
+    keywords:
+      - правило
+      - создать
+      - новое
+    tags:
+      - policy_create
+      - defaults
+    confidence: 0.85
+    success_count: 18
+    failure_count: 2
+    usage_count: 20
+
+  - id: "pat-202"
+    pattern_type: default
+    domain: clickhouse
+    title: "Дефолтная сортировка для топ запросов"
+    description: "По умолчанию сортируй по traffic DESC"
+    reasoning: |
+      Трафик — наиболее релевантная метрика для большинства top-N запросов.
+    content: |
+      Если метрика сортировки не указана:
+      - "топ приложений" → ORDER BY traffic DESC
+      - "популярные" → ORDER BY traffic DESC
+      
+      Исключения (когда указано явно):
+      - "по количеству сессий" → ORDER BY session_count DESC
+      - "по времени" → ORDER BY duration DESC
+    keywords:
+      - топ
+      - популярные
+      - рейтинг
+    tags:
+      - analytics_query
+      - defaults
+    confidence: 0.82
+    success_count: 15
+    failure_count: 3
+    usage_count: 18
+
+  # ============================================================================
+  # ADDITIONAL PATTERNS FOR TESTING
+  # ============================================================================
+
+  - id: "pat-301"
+    pattern_type: positive
+    domain: policy
+    title: "Wildcard для подсетей"
+    description: "Используй CIDR нотацию для подсетей"
+    reasoning: |
+      CIDR нотация стандартна и поддерживается всеми системами.
+    content: |
+      Форматы:
+      - 192.168.1.0/24 — подсеть класса C
+      - 10.0.0.0/8 — подсеть класса A
+      - 0.0.0.0/0 — все адреса
+    keywords:
+      - подсеть
+      - subnet
+      - сеть
+      - ip
+      - cidr
+    tags:
+      - policy_create
+      - networking
+    confidence: 0.91
+    success_count: 12
+    failure_count: 1
+    usage_count: 13
+
+  - id: "pat-302"
+    pattern_type: positive
+    domain: clickhouse
+    title: "Группировка по приложениям"
+    description: "GROUP BY application для агрегатных запросов"
+    reasoning: |
+      При запросах типа "сколько трафика по приложениям" нужна группировка.
+    content: |
+      Паттерн:
+      SELECT application, SUM(bytes) as traffic
+      FROM ... 
+      GROUP BY application
+      ORDER BY traffic DESC
+    keywords:
+      - приложения
+      - по приложениям
+      - каждое приложение
+      - разбивка
+    tags:
+      - analytics_query
+      - aggregation
+    confidence: 0.87
+    success_count: 14
+    failure_count: 2
+    usage_count: 16
+
+  - id: "pat-303"
+    pattern_type: positive
+    domain: prometheus
+    title: "Rate для счётчиков"
+    description: "Используй rate() для counter метрик"
+    reasoning: |
+      Counter метрики монотонно возрастают. rate() вычисляет скорость изменения.
+    content: |
+      Паттерн:
+      rate(metric_name[5m]) — скорость за 5 минут
+      
+      НЕ используй rate() для gauge метрик!
+    keywords:
+      - скорость
+      - rate
+      - в секунду
+      - rps
+      - qps
+    tags:
+      - metric_query
+      - prometheus
+    confidence: 0.89
+    success_count: 10
+    failure_count: 1
+    usage_count: 11
+
+# ============================================================================
+# EMBEDDINGS MAPPING
+# Pre-computed embeddings for deterministic tests
+# ============================================================================
+
+embeddings_file: "embeddings.json"
+embedding_model: "text-embedding-3-small"
+embedding_dimensions: 1536

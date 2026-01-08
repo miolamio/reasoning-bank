@@ -1,0 +1,336 @@
+# Seed Patterns for IntentParser Golden Tests
+# Эти паттерны загружаются перед запуском golden tests
+
+version: "1.0"
+description: "Seed patterns for IntentParser evaluation"
+
+patterns:
+  # ============================================================================
+  # POLICY DOMAIN - POSITIVE PATTERNS
+  # ============================================================================
+
+  - id: "seed-pol-001"
+    pattern_type: positive
+    domain: policy
+    title: "SUB_PROTOCOL для блокировки звонков"
+    description: "Используй SUB_PROTOCOL для блокировки звонков, не APPLICATION"
+    reasoning: |
+      Звонки — это функция внутри приложения. Использование SUB_PROTOCOL 
+      позволяет заблокировать только звонки, сохранив доступ к сообщениям
+      и другим функциям приложения.
+    content: |
+      При запросе на блокировку звонков в приложении:
+      1. Определи название приложения
+      2. Используй поле SUB_PROTOCOL вместо APPLICATION
+      3. Значение формируй как "{APP_NAME} Call"
+      
+      Примеры значений:
+      - WhatsApp Call
+      - Telegram Call
+      - Viber Call
+      - Zoom Voice
+      - Zoom Video
+    keywords:
+      - звонки
+      - calls
+      - voip
+      - голосовые
+      - видеозвонки
+      - voice
+      - video call
+    tags:
+      - policy_create
+      - blocking
+      - calls
+      - sub_protocol
+    confidence: 0.95
+    source_type: seed
+
+  - id: "seed-pol-002"
+    pattern_type: positive
+    domain: policy
+    title: "AND для комбинированных фильтров"
+    description: "Используй logical AND для объединения разных типов фильтров"
+    reasoning: |
+      Когда нужно применить несколько условий одновременно (например,
+      приложение + подсеть), объединяй их через AND для точного matching.
+    content: |
+      Шаблон для комбинированных правил:
+      {
+        "logical": "AND",
+        "filters": [
+          {"field": "APPLICATION", "op": "EQ", "value": "..."},
+          {"field": "SRC_IP", "op": "EQ", "value": "..."}
+        ]
+      }
+    keywords:
+      - подсеть
+      - subnet
+      - ip
+      - для пользователя
+      - для сети
+    tags:
+      - policy_create
+      - combined_filters
+    confidence: 0.90
+    source_type: seed
+
+  - id: "seed-pol-003"
+    pattern_type: positive
+    domain: policy
+    title: "Нормализация названий приложений"
+    description: "Приводи названия приложений к стандартному написанию"
+    reasoning: |
+      Пользователи могут писать названия по-разному (кириллицей, с опечатками).
+      Нужно приводить к стандартному английскому написанию.
+    content: |
+      Маппинг популярных вариантов:
+      - Телеграм, Телеграмм, телега → Telegram
+      - Ватсап, Вотсап, WhatsUp → WhatsApp
+      - Вайбер → Viber
+      - Инстаграм, Инста → Instagram
+      - ТикТок → TikTok
+      - Ютуб, Ютюб → YouTube
+      - ВК, ВКонтакте → VK
+      - ФБ, Фейсбук → Facebook
+    keywords:
+      - телеграм
+      - ватсап
+      - вайбер
+      - инста
+    tags:
+      - normalization
+      - app_names
+    confidence: 0.92
+    source_type: seed
+
+  # ============================================================================
+  # POLICY DOMAIN - NEGATIVE PATTERNS
+  # ============================================================================
+
+  - id: "seed-pol-101"
+    pattern_type: negative
+    domain: policy
+    title: "НЕ используй APPLICATION для блокировки звонков"
+    description: "APPLICATION блокирует всё приложение целиком"
+    reasoning: |
+      Если пользователь хочет заблокировать только звонки, но оставить
+      сообщения, использование APPLICATION заблокирует ВСЁ приложение.
+      Это не то, что хочет пользователь.
+    content: |
+      НЕПРАВИЛЬНО:
+      {"field": "APPLICATION", "value": "WhatsApp"}
+      → Заблокирует ВСЁ: сообщения, звонки, статусы
+      
+      ПРАВИЛЬНО:
+      {"field": "SUB_PROTOCOL", "value": "WhatsApp Call"}
+      → Заблокирует только звонки
+    keywords:
+      - звонки
+      - calls
+      - блокировка звонков
+    tags:
+      - anti_pattern
+      - calls
+    confidence: 0.95
+    source_type: seed
+
+  # ============================================================================
+  # CLICKHOUSE DOMAIN - POSITIVE PATTERNS
+  # ============================================================================
+
+  - id: "seed-ch-001"
+    pattern_type: positive
+    domain: clickhouse
+    title: "Default limit для top-N запросов"
+    description: "Используй limit: 10 когда количество не указано явно"
+    reasoning: |
+      Пользователи часто просят "топ приложений" без указания количества.
+      10 — оптимальное значение по умолчанию: достаточно информативно,
+      но не перегружает.
+    content: |
+      При отсутствии явного количества в запросе:
+      - "топ приложений" → limit: 10
+      - "самые популярные" → limit: 10
+      - "рейтинг" → limit: 10
+      
+      Если указано явно:
+      - "топ 5" → limit: 5
+      - "первые 20" → limit: 20
+    keywords:
+      - топ
+      - top
+      - популярные
+      - рейтинг
+      - лучшие
+      - первые
+    tags:
+      - top_n
+      - default_limit
+    confidence: 0.90
+    source_type: seed
+
+  - id: "seed-ch-002"
+    pattern_type: positive
+    domain: clickhouse
+    title: "Маппинг временных периодов"
+    description: "Преобразование временных выражений в конкретные периоды"
+    reasoning: |
+      Пользователи используют разные формулировки для временных периодов.
+      Нужен консистентный маппинг для корректной фильтрации.
+    content: |
+      Маппинг временных выражений:
+      - "за день", "сегодня" → time_range: "1d"
+      - "за неделю", "на этой неделе" → time_range: "7d"
+      - "за месяц" → time_range: "30d"
+      - "за год" → time_range: "365d"
+      - "вчера" → time_range: "yesterday"
+      - "на прошлой неделе" → time_range: "last_week"
+      
+      Интервалы для графиков:
+      - день → interval: "1h" (по часам)
+      - неделя → interval: "1d" (по дням)
+      - месяц → interval: "1d" (по дням)
+    keywords:
+      - день
+      - неделя
+      - месяц
+      - год
+      - вчера
+      - сегодня
+    tags:
+      - time_range
+      - time_series
+    confidence: 0.92
+    source_type: seed
+
+  - id: "seed-ch-003"
+    pattern_type: positive
+    domain: clickhouse
+    title: "Метрика по умолчанию для топ запросов"
+    description: "Используй traffic как метрику по умолчанию"
+    reasoning: |
+      Трафик — наиболее релевантная метрика для большинства top-N запросов
+      о приложениях. Если метрика не указана явно, используй traffic.
+    content: |
+      Default metric: traffic
+      
+      Явные указания на другие метрики:
+      - "по сессиям", "по количеству сессий" → session_count
+      - "по времени", "по длительности" → duration
+      - "по пользователям" → unique_users
+      - "по скачиванию", "download" → download_bytes
+    keywords:
+      - топ
+      - популярные
+      - больше всего
+    tags:
+      - default_metric
+      - top_n
+    confidence: 0.88
+    source_type: seed
+
+  # ============================================================================
+  # CLICKHOUSE DOMAIN - NEGATIVE PATTERNS
+  # ============================================================================
+
+  - id: "seed-ch-101"
+    pattern_type: negative
+    domain: clickhouse
+    title: "НЕ используй placeholder'ы вместо значений"
+    description: "Никогда не подставляй TOP_USER, UNKNOWN и подобные"
+    reasoning: |
+      Placeholder'ы не являются валидными значениями для запросов.
+      Они приведут к ошибке или некорректным результатам.
+      Если значение неизвестно — запроси уточнение у пользователя.
+    content: |
+      ЗАПРЕЩЕНО использовать:
+      - TOP_USER
+      - MAIN_USER
+      - PRIMARY_SERVER
+      - UNKNOWN
+      - PLACEHOLDER
+      - ANY_VALUE
+      - DEFAULT_USER
+      
+      Если информация неизвестна:
+      → Запроси clarification: "Укажите конкретного пользователя/сервер"
+    keywords:
+      - пользователь
+      - главный
+      - основной
+      - сервер
+    tags:
+      - anti_pattern
+      - placeholder
+    confidence: 0.95
+    source_type: seed
+
+  # ============================================================================
+  # META DOMAIN - CLARIFICATION PATTERNS
+  # ============================================================================
+
+  - id: "seed-meta-001"
+    pattern_type: positive
+    domain: meta
+    title: "Clarification при неоднозначности"
+    description: "Запрашивай уточнение при неоднозначных запросах"
+    reasoning: |
+      Лучше запросить уточнение, чем угадывать неправильно.
+      Это повышает точность и доверие пользователя.
+    content: |
+      Триггеры для clarification:
+      
+      1. Неизвестное приложение:
+         "мессенджер" → Какой именно? WhatsApp, Telegram, Viber?
+         
+      2. Неопределённый пользователь:
+         "главный пользователь" → Укажите IP или имя пользователя
+         
+      3. Множественная интерпретация:
+         "сделай что-нибудь с YouTube" → Заблокировать? Показать статистику?
+         
+      4. Отсутствие ключевой информации:
+         "для подсети" → Какая подсеть? Укажите в формате CIDR
+    keywords:
+      - неизвестно
+      - уточни
+      - какой именно
+      - что имеется в виду
+    tags:
+      - clarification
+      - disambiguation
+    confidence: 0.85
+    source_type: seed
+
+  # ============================================================================
+  # DEFAULT PATTERNS
+  # ============================================================================
+
+  - id: "seed-def-001"
+    pattern_type: default
+    domain: policy
+    title: "Дефолтные значения для нового правила"
+    description: "Значения по умолчанию при создании правил"
+    reasoning: |
+      Консистентные defaults упрощают создание правил и уменьшают
+      количество необходимых параметров в запросе.
+    content: |
+      Defaults для policy_create:
+      - action: "block" (если не указано иное)
+      - priority: 100
+      - enabled: true
+      - direction: "both"
+      
+      action mapping:
+      - "заблокируй", "запрети", "выключи" → "block"
+      - "разблокируй", "разреши", "включи" → "allow"
+    keywords:
+      - создать
+      - новое
+      - правило
+    tags:
+      - defaults
+      - policy_create
+    confidence: 0.88
+    source_type: seed

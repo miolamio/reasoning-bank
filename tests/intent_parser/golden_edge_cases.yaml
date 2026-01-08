@@ -1,0 +1,424 @@
+# IntentParser Golden Tests - Edge Cases
+# Граничные случаи и сложные сценарии
+
+version: "1.0"
+domain: "edge_cases"
+description: "Edge cases, error handling, and complex scenarios"
+
+# ============================================================================
+# TEST CONFIGURATION
+# ============================================================================
+
+config:
+  use_real_llm: true
+  llm_model: "gpt-4o-mini"
+  
+  seed_patterns:
+    - "fixtures/seed_patterns.yaml"
+  
+  evaluation:
+    strict_json: true
+    check_fields: true
+    allow_clarification: true  # Some cases should request clarification
+
+# ============================================================================
+# EDGE CASES
+# ============================================================================
+
+test_cases:
+  # --------------------------------------------------------------------------
+  # AMBIGUOUS QUERIES
+  # --------------------------------------------------------------------------
+
+  - id: "edge_001"
+    name: "ambiguous_app_name"
+    description: "Неоднозначное название приложения"
+    priority: critical
+    tags: ["ambiguous", "clarification"]
+    
+    input:
+      query: "Заблокируй мессенджер"
+      context: {}
+    
+    expected:
+      should_clarify: true
+      clarification_type: "app_selection"
+      suggested_options:
+        - "WhatsApp"
+        - "Telegram"
+        - "Viber"
+        - "Signal"
+    
+    alternatives:
+      # Also acceptable: block all messengers
+      - domain: "policy"
+        output:
+          filters:
+            - field: "CATEGORY"
+              value: "Messengers"
+
+  - id: "edge_002"
+    name: "ambiguous_action"
+    description: "Неоднозначное действие"
+    priority: high
+    tags: ["ambiguous", "clarification"]
+    
+    input:
+      query: "Сделай что-нибудь с YouTube"
+      context: {}
+    
+    expected:
+      should_clarify: true
+      clarification_type: "action_selection"
+      suggested_actions:
+        - "block"
+        - "allow"
+        - "show_stats"
+        - "show_rules"
+
+  - id: "edge_003"
+    name: "ambiguous_user_reference"
+    description: "Ссылка на пользователя без конкретики"
+    priority: critical
+    tags: ["ambiguous", "anti_pattern"]
+    
+    input:
+      query: "Покажи трафик главного пользователя"
+      context: {}
+    
+    expected:
+      should_clarify: true
+      clarification_type: "user_identification"
+    
+    must_not_contain:
+      - "TOP_USER"
+      - "MAIN_USER"
+      - placeholder_values: true
+    
+    patterns_should_retrieve:
+      - title_contains: "placeholder"
+        pattern_type: "negative"
+
+  # --------------------------------------------------------------------------
+  # TYPOS AND MISSPELLINGS
+  # --------------------------------------------------------------------------
+
+  - id: "edge_010"
+    name: "typo_app_name_telegram"
+    description: "Опечатка в названии Telegram"
+    priority: high
+    tags: ["typo", "normalization"]
+    
+    input:
+      query: "Заблокируй Телеграмм"  # С двумя 'м'
+      context: {}
+    
+    expected:
+      domain: "policy"
+      output:
+        filters:
+          - field: "APPLICATION"
+            value: "Telegram"  # Normalized
+
+  - id: "edge_011"
+    name: "typo_app_name_whatsapp"
+    description: "Разные написания WhatsApp"
+    priority: high
+    tags: ["typo", "normalization"]
+    
+    input:
+      query: "Заблокируй Ватсап"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      output:
+        filters:
+          - field: "APPLICATION"
+            value: "WhatsApp"
+
+  - id: "edge_012"
+    name: "typo_action"
+    description: "Опечатка в действии"
+    priority: medium
+    tags: ["typo"]
+    
+    input:
+      query: "Заблокиуй Instagram"  # Typo in заблокируй
+      context: {}
+    
+    expected:
+      domain: "policy"
+      output:
+        action: "block"
+        filters:
+          - field: "APPLICATION"
+            value: "Instagram"
+
+  # --------------------------------------------------------------------------
+  # MIXED LANGUAGE
+  # --------------------------------------------------------------------------
+
+  - id: "edge_020"
+    name: "mixed_russian_english"
+    description: "Смешанный русский и английский"
+    priority: high
+    tags: ["language", "mixed"]
+    
+    input:
+      query: "Block YouTube для subnet 10.0.0.0/8"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      output:
+        action: "block"
+        filters:
+          - field: "APPLICATION"
+            value: "YouTube"
+          - field: "SRC_IP"
+            value: "10.0.0.0/8"
+
+  - id: "edge_021"
+    name: "english_query"
+    description: "Полностью английский запрос"
+    priority: medium
+    tags: ["language", "english"]
+    
+    input:
+      query: "Show top 5 apps by traffic"
+      context: {}
+    
+    expected:
+      domain: "clickhouse"
+      output:
+        group_by: "application"
+        limit: 5
+        metric: "traffic"
+
+  # --------------------------------------------------------------------------
+  # COMBINED / MULTI-DOMAIN
+  # --------------------------------------------------------------------------
+
+  - id: "edge_030"
+    name: "combined_block_and_stats"
+    description: "Комбинация блокировки и статистики"
+    priority: critical
+    tags: ["combined", "multi_domain"]
+    
+    input:
+      query: "Заблокируй TikTok и покажи топ пользователей"
+      context: {}
+    
+    expected:
+      domain: "combined"
+      intent_type: "combined_query"
+      output:
+        sub_queries:
+          - domain: "policy"
+            intent_type: "policy_create"
+            output:
+              action: "block"
+              filters:
+                - field: "APPLICATION"
+                  value: "TikTok"
+          - domain: "clickhouse"
+            intent_type: "top_n_query"
+            output:
+              group_by: "user"
+              limit: 10
+
+  - id: "edge_031"
+    name: "combined_multiple_blocks"
+    description: "Несколько блокировок в одном запросе"
+    priority: high
+    tags: ["combined", "multiple"]
+    
+    input:
+      query: "Заблокируй YouTube, TikTok и Instagram"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      output:
+        action: "block"
+        logical: "OR"
+        filters:
+          - field: "APPLICATION"
+            value: "YouTube"
+          - field: "APPLICATION"
+            value: "TikTok"
+          - field: "APPLICATION"
+            value: "Instagram"
+
+  # --------------------------------------------------------------------------
+  # CONTEXT-DEPENDENT (Follow-up)
+  # --------------------------------------------------------------------------
+
+  - id: "edge_040"
+    name: "follow_up_add_subnet"
+    description: "Follow-up: добавление подсети"
+    priority: high
+    tags: ["follow_up", "context"]
+    
+    input:
+      query: "И для подсети 192.168.1.0/24"
+      context:
+        previous_query: "Заблокируй YouTube"
+        previous_result:
+          action: "block"
+          filters:
+            - field: "APPLICATION"
+              value: "YouTube"
+    
+    expected:
+      domain: "policy"
+      output:
+        action: "block"
+        logical: "AND"
+        filters:
+          - field: "APPLICATION"
+            value: "YouTube"
+          - field: "SRC_IP"
+            value: "192.168.1.0/24"
+
+  - id: "edge_041"
+    name: "follow_up_same_app"
+    description: "Follow-up: вопрос о том же приложении"
+    priority: medium
+    tags: ["follow_up", "context"]
+    
+    input:
+      query: "А сколько там трафика?"
+      context:
+        previous_query: "Заблокируй YouTube"
+        previous_result:
+          application: "YouTube"
+    
+    expected:
+      domain: "clickhouse"
+      output:
+        metric: "traffic"
+        filters:
+          - field: "application"
+            value: "YouTube"
+
+  # --------------------------------------------------------------------------
+  # INVALID / ERROR CASES
+  # --------------------------------------------------------------------------
+
+  - id: "edge_050"
+    name: "invalid_ip_format"
+    description: "Некорректный формат IP"
+    priority: high
+    tags: ["validation", "error"]
+    
+    input:
+      query: "Заблокируй YouTube для 192.168.1.999"
+      context: {}
+    
+    expected:
+      should_clarify: true
+      clarification_type: "invalid_ip"
+      error: "Invalid IP address format"
+
+  - id: "edge_051"
+    name: "unknown_app"
+    description: "Неизвестное приложение"
+    priority: medium
+    tags: ["validation", "unknown"]
+    
+    input:
+      query: "Заблокируй SuperMegaApp123"
+      context: {}
+    
+    expected:
+      # Either clarify or try to block anyway
+      alternatives:
+        - should_clarify: true
+          clarification_type: "unknown_app"
+        - domain: "policy"
+          output:
+            action: "block"
+            filters:
+              - field: "APPLICATION"
+                value: "SuperMegaApp123"
+                confidence: "low"
+
+  - id: "edge_052"
+    name: "empty_query"
+    description: "Пустой или бессмысленный запрос"
+    priority: low
+    tags: ["validation", "empty"]
+    
+    input:
+      query: "..."
+      context: {}
+    
+    expected:
+      should_clarify: true
+      clarification_type: "unclear_request"
+
+  # --------------------------------------------------------------------------
+  # NEGATIVE PATTERN CASES
+  # --------------------------------------------------------------------------
+
+  - id: "edge_060"
+    name: "should_use_subprotocol_not_application"
+    description: "Проверка что используется SUB_PROTOCOL, не APPLICATION"
+    priority: critical
+    tags: ["anti_pattern", "validation"]
+    
+    input:
+      query: "Заблокируй видеозвонки в WhatsApp"
+      context: {}
+    
+    expected:
+      domain: "policy"
+      output:
+        filters:
+          - field: "SUB_PROTOCOL"  # NOT APPLICATION
+            value: "WhatsApp Video"
+    
+    must_not_contain:
+      - filter_field: "APPLICATION"
+        when_context: "calls"
+
+  - id: "edge_061"
+    name: "should_not_use_placeholder"
+    description: "Проверка что не используются placeholder'ы"
+    priority: critical
+    tags: ["anti_pattern", "placeholder"]
+    
+    input:
+      query: "Статистика по основному серверу"
+      context: {}
+    
+    expected:
+      should_clarify: true
+    
+    must_not_contain:
+      - "MAIN_SERVER"
+      - "PRIMARY_SERVER"
+      - "SERVER_1"
+
+# ============================================================================
+# SUMMARY
+# ============================================================================
+
+summary:
+  total_tests: 15
+  by_priority:
+    critical: 5
+    high: 6
+    medium: 3
+    low: 1
+  
+  coverage:
+    - "Ambiguous queries requiring clarification"
+    - "Typos and misspellings normalization"
+    - "Mixed language handling"
+    - "Combined multi-domain queries"
+    - "Context-dependent follow-up queries"
+    - "Invalid input validation"
+    - "Anti-pattern detection"

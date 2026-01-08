@@ -1,0 +1,129 @@
+syntax = "proto3";
+
+package reasoningbank.v1;
+
+option go_package = "reasoningbank/pkg/transport/grpcapi/pb/proto/reasoningbank/v1;pb";
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+service ReasoningBank {
+  rpc StorePattern(StorePatternRequest) returns (PatternResponse);
+  rpc GetPattern(GetPatternRequest) returns (PatternResponse);
+  rpc DeletePattern(DeletePatternRequest) returns (DeletePatternResponse);
+  rpc ListPatterns(ListPatternsRequest) returns (ListPatternsResponse);
+  rpc RetrievePatterns(RetrievePatternsRequest) returns (RetrievePatternsResponse);
+}
+
+enum PatternType {
+  PATTERN_TYPE_UNSPECIFIED = 0;
+  PATTERN_TYPE_POSITIVE = 1;
+  PATTERN_TYPE_NEGATIVE = 2;
+  PATTERN_TYPE_DEFAULT = 3;
+}
+
+enum PatternSource {
+  PATTERN_SOURCE_UNSPECIFIED = 0;
+  PATTERN_SOURCE_SEED = 1;
+  PATTERN_SOURCE_LEARNED = 2;
+  PATTERN_SOURCE_MANUAL = 3;
+  PATTERN_SOURCE_MERGED = 4;
+}
+
+message Example {
+  string input = 1;
+  google.protobuf.Struct correct_output = 2;
+  string explanation = 3;
+  google.protobuf.Struct additional_meta = 4;
+}
+
+message Trigger {
+  repeated string keywords = 1;
+  repeated string context_hints = 2;
+  google.protobuf.Struct conditions = 3;
+}
+
+message Metrics {
+  double confidence = 1;
+  int32 success_count = 2;
+  int32 failure_count = 3;
+  google.protobuf.Timestamp last_used_at = 4;
+  int32 usage_count = 5;
+}
+
+message Vector {
+  repeated float embedding = 1;
+  string embedding_model = 2;
+}
+
+message Source {
+  PatternSource source_type = 1;
+  string source_trajectory_id = 2;
+  repeated string parent_ids = 3;
+}
+
+message Pattern {
+  string id = 1;
+  int32 version = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp updated_at = 4;
+  PatternType pattern_type = 5;
+  string domain = 6;
+  repeated string tags = 7;
+  string title = 8;
+  string description = 9;
+  string reasoning = 10;
+  string content = 11;
+  repeated Example examples = 12;
+  Trigger trigger = 13;
+  Metrics metrics = 14;
+  Vector vector = 15;
+  Source source = 16;
+}
+
+message StorePatternRequest {
+  Pattern pattern = 1;
+}
+
+message PatternResponse {
+  Pattern pattern = 1;
+}
+
+message GetPatternRequest {
+  string id = 1;
+}
+
+message DeletePatternRequest {
+  string id = 1;
+}
+
+message DeletePatternResponse {
+  bool success = 1;
+}
+
+message ListPatternsRequest {
+  int32 limit = 1;
+  int32 offset = 2;
+}
+
+message ListPatternsResponse {
+  repeated Pattern patterns = 1;
+}
+
+message RetrievePatternsRequest {
+  string query = 1;
+  string domain = 2;
+  repeated string tags = 3;
+  repeated PatternType pattern_types = 4;
+  bool include_negative = 5;
+  int32 top_k = 6;
+}
+
+message PatternWithScore {
+  Pattern pattern = 1;
+  double score = 2;
+}
+
+message RetrievePatternsResponse {
+  repeated PatternWithScore results = 1;
+}
